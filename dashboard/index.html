@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Dasbor Studio Instrumen</title>
+<meta name="theme-color" content="#101a2b">
+<title>Serenity Zen Studio</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="login" class="narrow" hidden>
   <form id="login-form" class="card">
-    <h1>Studio Instrumen</h1>
+    <div class="brand-mark">☾</div><p class="eyebrow">YOUR PEACEFUL MUSIC WORKSPACE</p><h1>Serenity Zen Studio</h1><p class="brand-copy">Let Your Mind Find Peace.</p>
     <label>Email <input type="email" name="email" autocomplete="username" required></label>
     <label>Kata sandi <input type="password" name="password" autocomplete="current-password" required></label>
     <p id="login-error" class="error" role="alert"></p>
@@ -20,7 +21,7 @@
 
 <div id="app" hidden>
   <header>
-    <strong>Studio Instrumen</strong>
+    <strong>Serenity Zen Studio</strong><span class="brand-tagline">Let Your Mind Find Peace.</span>
     <nav>
       <a href="#ringkasan">Ringkasan</a>
       <a href="#buat">Buat Lagu</a>
@@ -32,7 +33,7 @@
     <p id="notice" class="notice" hidden></p>
 
     <section id="ringkasan">
-      <h1>Ringkasan</h1>
+      <p class="eyebrow">PEACEFUL PRODUCTION SPACE</p><h1>Selamat datang kembali</h1><p class="page-lead">Ruang produksi musik relaksasi untuk channel Serenity Zen Studio.</p>
       <div class="stats">
         <div class="card"><span id="n-total">–</span>Total render</div>
         <div class="card"><span id="n-jalan">–</span>Antre / proses</div>
@@ -44,11 +45,11 @@
     </section>
 
     <section id="buat" hidden>
-      <h1>Buat Lagu</h1>
+      <p class="eyebrow">CREATE YOUR NEXT SOUNDscape</p><h1>Buat Pengalaman Menenangkan</h1><p class="page-lead">Gabungkan musik dan suasana visual menjadi video panjang untuk menemani waktu istirahat, tidur, meditasi, dan fokus.</p>
       <p class="notice">Tampilan saja. Upload dan render aktif setelah server Railway dipasang.</p>
       <form class="card" onsubmit="return false">
         <label>Judul video <input type="text" maxlength="80" placeholder="Instrumen Santai"></label>
-        <h2>Lagu <small>minimal 1, diputar berurutan lalu diulang</small></h2>
+        <h2>Audio musik <small>unggah 1–6 file MP3, diputar berurutan lalu diulang</small></h2>
         <div id="slots"></div>
         <h2>Video latar <small>1 video, 7–15 detik</small></h2>
         <input type="file" accept=".mp4,.mov,.webm">
@@ -59,7 +60,7 @@
     </section>
 
     <section id="jadi" hidden>
-      <h1>Video Jadi</h1>
+      <p class="eyebrow">YOUR COMPLETED EXPERIENCES</p><h1>Video Jadi</h1><p class="page-lead">Kumpulan video relaksasi yang siap ditinjau sebelum diunggah ke channel.</p>
       <div id="videos"></div>
     </section>
   </main>
