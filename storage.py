@@ -22,6 +22,7 @@ class DriveStorage:
         self.http = session or requests.Session()
         self._token, self._expires = None, 0
         self._folders = {}
+        self._public_files = set()
         self._lock = threading.RLock()
 
     def _headers(self):
@@ -84,6 +85,19 @@ class DriveStorage:
                 parent = self._folders[key]
             return parent
 
+    def ensure_public(self, file_id):
+        """Izinkan pemutar Google Drive menampilkan file melalui tautan."""
+        with self._lock:
+            if file_id in self._public_files:
+                return
+            try:
+                self._call("POST", f"{API}/files/{file_id}/permissions",
+                           json={"type": "anyone", "role": "reader"})
+            except RuntimeError as exc:
+                if "409" not in str(exc):
+                    raise
+            self._public_files.add(file_id)
+
     def upload(self, local, path, name, mime, progress=None):
         size = os.path.getsize(local)
         start = self._call(
@@ -99,7 +113,9 @@ class DriveStorage:
                 r = self._call("PUT", url, ok=(200, 201, 308), data=chunk, headers={
                     "Content-Range": f"bytes {sent}-{end}/{size}"})
                 if r.status_code != 308:
-                    return r.json()["id"]
+                    file_id = r.json()["id"]
+                    self.ensure_public(file_id)
+                    return file_id
                 got = r.headers.get("Range")  # byte yang sudah diterima Drive
                 sent = int(got.rsplit("-", 1)[1]) + 1 if got else 0
                 if progress:
@@ -112,12 +128,15 @@ class DriveStorage:
                 fh.write(chunk)
 
     def list(self, path):
+        files = self._list(f"'{self.folder(*path)}' in parents and trashed=false "
+                            f"and mimeType!='{FOLDER}'")
+        for f in files:
+            self.ensure_public(f["id"])
         return [{
             "id": f["id"], "name": f["name"], "size": int(f.get("size", 0)),
             "created": f.get("createdTime", ""), "view": f.get("webViewLink"),
             "download": f"https://drive.google.com/uc?export=download&id={f['id']}",
-        } for f in self._list(f"'{self.folder(*path)}' in parents and trashed=false "
-                              f"and mimeType!='{FOLDER}'")]
+        } for f in files]
 
     def update_text(self, file_id, text):
         self._call("PATCH", f"{UPLOAD}/{file_id}", params={"uploadType": "media"},
