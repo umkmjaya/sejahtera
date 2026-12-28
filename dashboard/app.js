@@ -12,9 +12,9 @@ function fill(id,jobs,empty){$(id).replaceChildren(...(jobs.length?jobs.map(card
 function videoCard(video){
   const c=el("div","","card job-card");
   const filename=video.name||"Video tanpa nama";
-  const match=filename.match(/\\s-\\s(\\d+)\\sjam\\s-\\s[^/]+\\.mp4$/i);
+  const match=filename.match(/\s-\s(\d+)\sjam\s-\s[^/]+\.mp4$/i);
   const hours=match?match[1]:"";
-  const title=filename.replace(/\\s-\\s\\d+\\sjam\\s-\\s[^/]+\\.mp4$/i,"").replace(/\\.mp4$/i,"");
+  const title=filename.replace(/\s-\s\d+\sjam\s-\s[^/]+\.mp4$/i,"").replace(/\.mp4$/i,"");
   const date=video.created?new Date(video.created):null;
   const dateText=date&&!Number.isNaN(date.getTime())?date.toLocaleString("id-ID"):"Tanggal tidak tersedia";
   c.append(el("strong",title+(hours?" · "+hours+" jam":"")),el("p","Selesai · "+dateText,"muted"));
