@@ -325,3 +325,53 @@ input[type=file]::file-selector-button{background:#2a3d50;color:#e9e2d2}
 .save-status{color:var(--muted);font-size:12px}
 .video-filename{font-size:12px;overflow-wrap:anywhere}
 @media(max-width:650px){.youtube-prep-form{grid-template-columns:1fr}.youtube-prep-form label,.youtube-prep-form label:nth-child(2),.youtube-prep-form label:nth-child(3){grid-column:1}.video-prep-actions .primary{width:100%}}
+
+
+/* Compact Video Jadi library: three cards per row on desktop */
+#videos{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  align-items:start;
+  gap:14px;
+}
+#videos>.video-ready-card{
+  min-width:0;
+  margin:0;
+  padding:13px;
+  border-radius:14px;
+}
+.video-ready-title{
+  margin:0 0 9px;
+  font-size:15px;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.video-player{
+  width:100%;
+  aspect-ratio:16/9;
+  border-radius:9px;
+}
+#videos .video-ready-card>.muted{font-size:11px;line-height:1.45;margin:7px 0 10px}
+.youtube-prep-form{
+  grid-template-columns:minmax(0,1fr);
+  gap:0;
+  margin:12px 0 9px;
+  padding-top:10px;
+}
+.youtube-prep-form label,
+.youtube-prep-form label:nth-child(2),
+.youtube-prep-form label:nth-child(3){grid-column:1; margin-bottom:9px;font-size:12px}
+.youtube-prep-form input[type=text],
+.youtube-prep-form input[type=datetime-local],
+.youtube-prep-form textarea{min-height:36px;padding:8px 9px;font-size:12px}
+.youtube-prep-form textarea{min-height:62px}
+.thumbnail-preview{width:100%;margin-bottom:9px}
+.video-prep-actions{gap:8px}
+.video-prep-actions .primary{width:100%;min-width:0;min-height:38px;padding:8px 10px;font-size:12px}
+.video-filename{font-size:10px!important}
+@media(max-width:1050px){
+  #videos{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:650px){
+  #videos{grid-template-columns:minmax(0,1fr)}
+}
