@@ -43,6 +43,18 @@ def create_app():
     jobs = Jobs(store, workdir, database.from_env()) if store else None
     if jobs:
         jobs.restore()
+        # Upload YouTube berjalan di thread daemon; thread tidak bertahan saat Railway
+        # me-restart container. Pulihkan status "uploading" lama agar bisa dicoba ulang.
+        for restored_job in jobs.jobs.values():
+            yt = restored_job.get("youtube", {})
+            if yt.get("status") == "uploading":
+                yt.update(
+                    status="failed",
+                    step="Upload terputus karena server dimulai ulang.",
+                    error="Proses upload terhenti saat server diperbarui. Silakan coba Upload ke YouTube lagi.",
+                )
+                restored_job["youtube"] = yt
+                jobs._save(restored_job)
     failures = []
     allowed_origin = os.getenv("DASHBOARD_ORIGIN", "https://kbzen.pages.dev").rstrip("/")
     supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
@@ -436,9 +448,9 @@ def create_app():
 
     def youtube_upload_worker(job, file_id):
         folder = os.path.join(workdir, "youtube-" + job["id"])
-        os.makedirs(folder, exist_ok=True)
         local = os.path.join(folder, "video.mp4")
         try:
+            os.makedirs(folder, exist_ok=True)
             job["youtube"].update(status="uploading", progress=0, step="Mengunduh video dari Google Drive…", error="")
             persist_video_job(job)
             store.download(file_id, local)
@@ -553,7 +565,10 @@ def create_app():
             return jsonify(error="Video ini sudah pernah diunggah.", youtube=youtube), 409
         if not youtube.get("title") or not youtube.get("description"):
             return jsonify(error="Simpan judul dan deskripsi YouTube terlebih dahulu."), 400
-        youtube.update(status="uploading", progress=0, error="")
+        youtube.update(
+            status="uploading", progress=0, step="Menyiapkan upload…",
+            started_at=time.time(), error=""
+        )
         persist_video_job(job)
         threading.Thread(target=youtube_upload_worker, args=(job, file_id), daemon=True).start()
         return jsonify(ok=True, status="uploading"), 202
