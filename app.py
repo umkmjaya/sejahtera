@@ -382,7 +382,21 @@ def create_app():
     def youtube_connection():
         configured = all(os.getenv(k, "").strip() for k in
                          ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"))
-        return jsonify(connected=configured)
+        if not configured:
+            return jsonify(connected=False, configured=False)
+        # Verify the stored refresh token against Google's token endpoint and
+        # confirm that it can read the authenticated YouTube channel.
+        data, error = youtube_request("GET", "channels",
+                                      params={"part": "snippet", "mine": "true"})
+        if error:
+            return jsonify(connected=False, configured=True,
+                           verification_error=error[0])
+        channels = data.get("items", [])
+        if not channels:
+            return jsonify(connected=False, configured=True,
+                           verification_error="Token valid, tetapi Google tidak mengembalikan channel YouTube.")
+        channel = channels[0].get("snippet", {}).get("title", "")
+        return jsonify(connected=True, configured=True, channel=channel)
 
     def youtube_request(method, endpoint, **kwargs):
         refresh = os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip()
