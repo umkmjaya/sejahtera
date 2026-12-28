@@ -138,7 +138,18 @@ class Jobs:
         out = os.path.join(folder, "hasil.mp4")
         render.render([os.path.join(folder, n) for n in job["songs"]],
                       os.path.join(folder, job["video"]), out, seconds, folder, progress)
+        # Siapkan dua Shorts vertikal sebelum file kerja dibersihkan.
+        short_paths = render.make_shorts(out, folder, seconds, progress)
+        job["shorts"] = []
+        for index, short_path in enumerate(short_paths, 1):
+            short_name = f"{job['title']} - Short {index} - {job['id']}.mp4"
+            short_id = self.storage.upload(
+                short_path, ["Video Jadi", "Shorts"], short_name, "video/mp4",
+                lambda x, i=index: progress(86 + int(x * 6), f"Mengunggah Shorts {i} ke Google Drive"))
+            job["shorts"].append({"id": short_id, "name": short_name, "title": f"Short {index}"})
+
         name = f"{job['title']} - {job['hours']} jam - {job['id']}.mp4"
-        progress(80, "Mengunggah video jadi ke Google Drive")
-        job["output"] = self.storage.upload(out, ["Video Jadi"], name, "video/mp4",
-                            lambda x: progress(80 + int(x * 19), "Mengunggah video jadi"))
+        progress(92, "Mengunggah video panjang ke Google Drive")
+        job["output"] = self.storage.upload(
+            out, ["Video Jadi"], name, "video/mp4",
+            lambda x: progress(92 + int(x * 7), "Mengunggah video panjang ke Google Drive"))
