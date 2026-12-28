@@ -444,3 +444,14 @@ input[type=file]::file-selector-button{background:#2a3d50;color:#e9e2d2}
   transition:width .4s ease
 }
 .youtube-upload-error{font-size:12px;overflow-wrap:anywhere}
+
+
+/* Archive tabs and safe video deletion */
+.archive-tabs{display:flex;gap:9px;flex-wrap:wrap;margin:20px 0 12px}
+.archive-tab{padding:10px 16px;border:1px solid var(--line);border-radius:10px;background:rgba(8,15,25,.45);color:var(--muted);font-weight:700;cursor:pointer}
+.archive-tab.on{border-color:rgba(215,197,155,.45);background:rgba(215,197,155,.12);color:#f0dfb8}
+.archive-item{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.archive-item p{margin:0}
+button.danger{display:inline-flex;justify-content:center;align-items:center;min-height:42px;padding:10px 15px;border:1px solid rgba(251,113,133,.4);border-radius:10px;background:rgba(190,45,70,.13);color:#ffb4c0;font-weight:750;cursor:pointer}
+button.danger:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:600px){.archive-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.archive-tab{padding:8px 5px;font-size:11px}}
