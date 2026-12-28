@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Playlist YouTube</h1>
+<p class="muted">Kelola playlist langsung di channel YouTube yang terhubung.</p>
+<form id="playlist-form" class="card">
+  <h2>Buat playlist baru</h2>
+  <label>Nama playlist <input name="title" maxlength="150" required placeholder="Contoh: Deep Sleep Piano Music"></label>
+  <label>Deskripsi <textarea name="description" rows="3" maxlength="5000" placeholder="Deskripsi playlist (opsional)"></textarea></label>
+  <label>Visibilitas
+    <select name="privacy">
+      <option value="public">Publik</option>
+      <option value="unlisted">Tidak publik</option>
+      <option value="private">Pribadi</option>
+    </select>
+  </label>
+  <p id="create-error" class="error" role="alert"></p>
+  <button class="primary" type="submit">Buat Playlist</button>
+</form>
+<h2>Playlist channel</h2>
+<div id="playlist-list"><p class="muted">Memuat playlist…</p></div>
+<script src="{{ url_for('static', filename='playlists.js') }}"></script>
+{% endblock %}
