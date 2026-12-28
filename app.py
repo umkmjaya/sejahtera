@@ -261,6 +261,7 @@ def create_app():
                         ".png": "image/png", ".webp": "image/webp"}[ext]
                 youtube["thumbnail"] = store.upload(
                     temp_path, ["Thumbnail"], job["id"] + ext, mime)
+                youtube["thumbnail_mime"] = mime
             finally:
                 if os.path.exists(temp_path):
                     os.remove(temp_path)
@@ -383,7 +384,7 @@ def create_app():
             if scheduled:
                 from datetime import datetime, timezone, timedelta
                 publish_at = datetime.fromisoformat(scheduled).replace(tzinfo=timezone(timedelta(hours=7))).astimezone(timezone.utc)
-                if publish_at.timestamp() > time.time() and privacy != "public":
+                if publish_at.timestamp() > time.time():
                     status["privacyStatus"] = "private"
                     status["publishAt"] = publish_at.isoformat().replace("+00:00", "Z")
             body = {"snippet": {"title": title, "description": description,
@@ -428,8 +429,9 @@ def create_app():
                 thumb_path = os.path.join(folder, "thumbnail")
                 store.download(thumb_id, thumb_path)
                 if os.path.getsize(thumb_path) <= 2 * 1024 * 1024:
-                    ext = os.path.splitext(str(thumb_id))[1].lower()
-                    mime = "image/png" if ext == ".png" else "image/jpeg"
+                    mime = meta.get("thumbnail_mime", "image/jpeg")
+                    if mime not in {"image/jpeg", "image/png"}:
+                        mime = "image/jpeg"
                     with open(thumb_path, "rb") as image_file:
                         thumb_response = requests.post(
                             "https://www.googleapis.com/upload/youtube/v3/thumbnails/set",
@@ -467,6 +469,8 @@ def create_app():
             return jsonify(error="Video ini sudah pernah diunggah.", youtube=youtube), 409
         if not youtube.get("title") or not youtube.get("description"):
             return jsonify(error="Simpan judul dan deskripsi YouTube terlebih dahulu."), 400
+        youtube.update(status="uploading", progress=0, error="")
+        persist_video_job(job)
         threading.Thread(target=youtube_upload_worker, args=(job, file_id), daemon=True).start()
         return jsonify(ok=True, status="uploading"), 202
 
