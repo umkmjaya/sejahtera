@@ -264,7 +264,10 @@ def create_app():
                 if os.path.exists(temp_path):
                     os.remove(temp_path)
         job["youtube"] = youtube
-        jobs._save(job)
+        if jobs.db:
+            jobs.db.save(job)
+        else:
+            jobs._save(job)
         return jsonify(ok=True, youtube=youtube)
 
     @app.post("/api/videos/delete")
