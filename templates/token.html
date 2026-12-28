@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="card">
+  <h1>Refresh token Anda</h1>
+  <p>Salin ke variabel <code>GOOGLE_REFRESH_TOKEN</code> di Railway, lalu deploy ulang. Jangan bagikan ke siapa pun.</p>
+  <textarea rows="4" readonly onclick="this.select()">{{ token }}</textarea>
+</div>
+{% endblock %}

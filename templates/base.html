@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio Instrumen</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if page %}
+<header>
+  <strong>Studio Instrumen</strong>
+  <nav>
+    <a href="/" class="{{ 'on' if page == 'buat' }}">Buat Lagu</a>
+    <a href="/video-jadi" class="{{ 'on' if page == 'jadi' }}">Video Jadi</a>
+  </nav>
+  <form method="post" action="/logout"><button class="link">Keluar</button></form>
+</header>
+{% endif %}
+<main>
+{% if page and not ready %}
+  <p class="notice">Google Drive belum terhubung. <a href="/setup/google">Hubungkan sekarang</a> (lihat README).</p>
+{% endif %}
+{% block body %}{% endblock %}
+</main>
+</body>
+</html>

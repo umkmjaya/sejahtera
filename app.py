@@ -1,0 +1,208 @@
+"""Studio Instrumen: buat video musik instrumen 1-6 jam."""
+import hmac
+import logging
+import os
+import re
+import secrets
+import shutil
+import time
+from functools import wraps
+from urllib.parse import urlencode
+
+import requests
+from flask import (Flask, abort, jsonify, redirect, render_template, request,
+                   send_from_directory, session, url_for)
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+import database
+import render
+import storage as storage_mod
+from jobs import Jobs
+
+AUDIO_EXT = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}
+VIDEO_EXT = {".mp4", ".mov", ".webm"}
+SLOTS = 6
+
+
+def create_app():
+    logging.basicConfig(level=logging.INFO)
+    password = os.getenv("APP_PASSWORD")
+    if not password:
+        raise SystemExit("Setel variabel APP_PASSWORD dulu.")
+    app = Flask(__name__)
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
+    app.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+    app.config.update(
+        MAX_CONTENT_LENGTH=int(os.getenv("MAX_UPLOAD_MB", "500")) * 1024 * 1024,
+        SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SECURE=bool(os.getenv("RAILWAY_ENVIRONMENT")))
+
+    store = storage_mod.from_env()
+    workdir = os.getenv("WORK_DIR", "/tmp/studio")
+    jobs = Jobs(store, workdir, database.from_env()) if store else None
+    if jobs:
+        jobs.restore()
+    failures = []
+
+    def login_required(fn):
+        @wraps(fn)
+        def wrapper(*a, **kw):
+            if not session.get("ok"):
+                if request.path.startswith("/api/"):
+                    return jsonify(error="Sesi habis, silakan login lagi."), 401
+                return redirect(url_for("login"))
+            return fn(*a, **kw)
+        return wrapper
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        error = ""
+        if request.method == "POST":
+            now = time.time()
+            failures[:] = [t for t in failures if now - t < 300]
+            if len(failures) >= 10:
+                error = "Terlalu banyak percobaan. Tunggu 5 menit."
+            elif hmac.compare_digest(request.form.get("password", "").encode(),
+                                     password.encode()):
+                session["ok"] = True
+                return redirect(url_for("create"))
+            else:
+                failures.append(now)
+                error = "Kata sandi salah."
+        return render_template("login.html", error=error)
+
+    @app.post("/logout")
+    def logout():
+        session.clear()
+        return redirect(url_for("login"))
+
+    @app.get("/")
+    @login_required
+    def create():
+        return render_template("create.html", page="buat", slots=SLOTS, ready=bool(store))
+
+    @app.get("/video-jadi")
+    @login_required
+    def finished():
+        return render_template("finished.html", page="jadi", ready=bool(store))
+
+    @app.post("/api/jobs")
+    @login_required
+    def create_job():
+        if not jobs:
+            return jsonify(error="Google Drive belum terhubung."), 503
+        try:
+            hours = int(request.form.get("hours", ""))
+        except ValueError:
+            hours = 0
+        if hours not in range(1, 7):
+            return jsonify(error="Pilih durasi 1 sampai 6 jam."), 400
+        title = re.sub(r"[^\w \-]", "", request.form.get("title", "")).strip()[:80] or "Instrumen"
+        songs = [f for i in range(1, SLOTS + 1)
+                 if (f := request.files.get(f"song{i}")) and f.filename]
+        video = request.files.get("video")
+        if not songs:
+            return jsonify(error="Isi minimal 1 lagu."), 400
+        if not video or not video.filename:
+            return jsonify(error="Video latar wajib diisi."), 400
+
+        job_id = jobs.new_dir()
+        folder = jobs.dir(job_id)
+
+        def save(file, stem, allowed, kind):
+            ext = os.path.splitext(file.filename)[1].lower()
+            if ext not in allowed:
+                raise ValueError(f"Format {file.filename} tidak didukung.")
+            name = stem + ext
+            path = os.path.join(folder, name)
+            file.save(path)
+            try:
+                duration, kinds = render.probe(path)
+            except Exception:
+                raise ValueError(f"{file.filename} rusak atau tidak bisa dibaca.")
+            if kind not in kinds:
+                raise ValueError(f"{file.filename} tidak berisi {kind}.")
+            return name, duration
+
+        try:
+            names = [save(f, f"lagu{n}", AUDIO_EXT, "audio")[0]
+                     for n, f in enumerate(songs, 1)]
+            video_name, length = save(video, "latar", VIDEO_EXT, "video")
+            if not 6.9 <= length <= 15.5:
+                raise ValueError(f"Video latar harus 7-15 detik (file ini {length:.1f} detik).")
+        except ValueError as e:
+            shutil.rmtree(folder, ignore_errors=True)
+            return jsonify(error=str(e)), 400
+        jobs.add(job_id, title, hours, names, video_name)
+        return jsonify(id=job_id), 201
+
+    @app.get("/api/jobs")
+    @login_required
+    def list_jobs():
+        if not jobs:
+            return jsonify(jobs=[])
+        keys = ("id", "title", "hours", "status", "progress", "step", "error")
+        items = sorted(list(jobs.jobs.values()), key=lambda j: j["created"], reverse=True)
+        return jsonify(jobs=[{k: j[k] for k in keys} for j in items[:30]])
+
+    @app.get("/api/videos")
+    @login_required
+    def videos():
+        if not store:
+            return jsonify(videos=[])
+        try:
+            return jsonify(videos=store.list(["Video Jadi"]))
+        except Exception as e:
+            logging.exception("Gagal membaca Drive")
+            return jsonify(error=str(e)[:300]), 502
+
+    @app.post("/api/videos/delete")
+    @login_required
+    def delete_video():
+        file_id = (request.get_json(silent=True) or {}).get("id")
+        if not store or file_id not in {v["id"] for v in store.list(["Video Jadi"])}:
+            abort(404)
+        store.trash(file_id)
+        return jsonify(ok=True)
+
+    @app.get("/local/<path:name>")
+    @login_required
+    def local_file(name):
+        if not isinstance(store, storage_mod.LocalStorage):
+            abort(404)
+        return send_from_directory(store.root, name)
+
+    # --- Sekali pakai: mengambil refresh token Google Drive ---
+    @app.get("/setup/google")
+    @login_required
+    def google_start():
+        cid = os.getenv("GOOGLE_CLIENT_ID")
+        if not cid or not os.getenv("GOOGLE_CLIENT_SECRET"):
+            return "Isi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET di Railway dulu.", 400
+        session["state"] = secrets.token_urlsafe(16)
+        return redirect("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
+            "client_id": cid, "redirect_uri": url_for("google_callback", _external=True),
+            "response_type": "code", "access_type": "offline", "prompt": "consent",
+            "scope": "https://www.googleapis.com/auth/drive.file",
+            "state": session["state"]}))
+
+    @app.get("/oauth/callback")
+    @login_required
+    def google_callback():
+        if not session.get("state") or request.args.get("state") != session.pop("state"):
+            abort(400)
+        r = requests.post(storage_mod.TOKEN_URL, timeout=60, data={
+            "code": request.args.get("code", ""), "grant_type": "authorization_code",
+            "client_id": os.getenv("GOOGLE_CLIENT_ID"),
+            "client_secret": os.getenv("GOOGLE_CLIENT_SECRET"),
+            "redirect_uri": url_for("google_callback", _external=True)})
+        token = r.json().get("refresh_token")
+        if not token:
+            return "Gagal mengambil token. Ulangi dari /setup/google.", 400
+        return render_template("token.html", token=token)
+
+    @app.errorhandler(413)
+    def too_large(_):
+        return jsonify(error="Total ukuran upload terlalu besar."), 413
+
+    return app

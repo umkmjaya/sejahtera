@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Buat Lagu</h1>
+<form id="form" class="card">
+  <label>Judul video <input type="text" name="title" maxlength="80" placeholder="Instrumen Santai"></label>
+
+  <h2>Lagu <small>minimal 1, diputar sesuai urutan nomor lalu diulang</small></h2>
+  <div class="slots">
+    {% for i in range(1, slots + 1) %}
+    <label class="slot"><span class="num">{{ i }}</span>
+      <input type="file" name="song{{ i }}" accept=".mp3,.wav,.m4a,.aac,.flac,.ogg"></label>
+    {% endfor %}
+  </div>
+
+  <h2>Video latar <small>1 video, 7–15 detik</small></h2>
+  <input type="file" name="video" id="video" accept=".mp4,.mov,.webm">
+  <video id="preview" muted loop autoplay playsinline hidden></video>
+  <p id="vinfo" class="muted"></p>
+
+  <h2>Durasi video</h2>
+  <div class="hours">
+    {% for h in range(1, 7) %}
+    <label><input type="radio" name="hours" value="{{ h }}" {{ 'checked' if h == 1 }}><span>{{ h }} jam</span></label>
+    {% endfor %}
+  </div>
+
+  <p id="msg" class="error" role="alert"></p>
+  <progress id="upload" max="100" value="0" hidden></progress>
+  <button class="primary" id="go">Render video</button>
+</form>
+
+<h2>Proses render</h2>
+<div id="jobs"><p class="muted">Belum ada proses.</p></div>
+<script src="{{ url_for('static', filename='create.js') }}"></script>
+{% endblock %}

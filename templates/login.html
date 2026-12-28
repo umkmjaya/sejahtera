@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block body %}
+<form method="post" class="card narrow">
+  <h1>Studio Instrumen</h1>
+  <label>Kata sandi <input type="password" name="password" required autofocus></label>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <button class="primary">Masuk</button>
+</form>
+{% endblock %}
