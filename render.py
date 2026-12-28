@@ -97,3 +97,26 @@ def render(songs, video, out, seconds, workdir, progress=lambda pct, step: None)
         "-c:a", "aac", "-b:a", f"{AUDIO_KBPS}k",
         "-t", str(seconds), "-movflags", "+faststart", out,
     ], total=seconds, progress=lambda x: progress(25 + int(x * 55), "Merender video panjang"))
+
+
+
+def make_shorts(source, out_dir, total_seconds, progress=lambda pct, step: None):
+    """Buat dua cuplikan vertikal 30 detik dari titik berbeda video panjang."""
+    duration = 30
+    starts = [max(0, total_seconds * 0.20), max(0, total_seconds * 0.65)]
+    outputs = []
+    for index, start in enumerate(starts, 1):
+        start = min(start, max(0, total_seconds - duration))
+        target = os.path.join(out_dir, f"short{index}.mp4")
+        progress(80 + index * 3, f"Membuat Shorts {index} dari video panjang")
+        run_ffmpeg([
+            "-ss", f"{start:.3f}", *SAFE_INPUT, "-i", source, "-t", str(duration),
+            "-vf", "scale=720:1280:force_original_aspect_ratio=increase,"
+                   "crop=720:1280,fps=30,format=yuv420p,setsar=1",
+            "-map", "0:v:0", "-map", "0:a:0", "-c:v", "libx264",
+            "-preset", "veryfast", "-crf", "24", "-c:a", "aac", "-b:a", "128k",
+            "-movflags", "+faststart", target,
+        ], total=duration, progress=lambda value, i=index: progress(
+            80 + i * 3 + int(value * 1), f"Membuat Shorts {i} dari video panjang"))
+        outputs.append(target)
+    return outputs
