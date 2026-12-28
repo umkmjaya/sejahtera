@@ -115,9 +115,26 @@ function videoCard(video){
   if(settings.status==="uploading"||settings.status==="uploaded"||settings.status==="failed")form.append(uploadMeter);
   if(settings.status==="failed"&&settings.error)form.append(el("p",settings.error,"error youtube-upload-error"));
   if(settings.status==="uploaded"&&settings.url){const uploadedLink=el("a","Buka video di YouTube");uploadedLink.href=settings.url;uploadedLink.target="_blank";uploadedLink.rel="noopener";form.append(uploadedLink);}
+  if(settings.status==="uploaded"){
+    if(settings.thumbnail_uploaded)form.append(el("p","Thumbnail sudah terpasang di YouTube.","muted"));
+    if(settings.thumbnail_error)form.append(el("p","Thumbnail belum terpasang: "+settings.thumbnail_error,"error"));
+  }
   const actions=el("div","","video-prep-actions");
   const save=el("button","Simpan pengaturan","primary");save.type="submit";actions.append(save);
   const upload=el("button",settings.status==="uploaded"?"Sudah diunggah":settings.status==="uploading"?"Mengunggah…":"Upload ke YouTube","primary");upload.type="button";upload.disabled=settings.status==="uploaded"||settings.status==="uploading";upload.addEventListener("click",async()=>{upload.disabled=true;note.textContent="Railway sedang mengirim video ke YouTube…";try{const settingsData=new FormData(form);settingsData.append("id",video.id);await apiFetch("/api/videos/settings",{method:"POST",body:settingsData});await apiFetch("/api/videos/upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:video.id})});note.textContent="Upload dimulai di Railway. Progres akan diperbarui otomatis."; }catch(err){note.textContent=err.message;upload.disabled=false;}});actions.append(upload);
+  if(settings.status==="uploaded"){
+    const thumbButton=el("button","Kirim thumbnail ke YouTube","secondary");thumbButton.type="button";
+    thumbButton.addEventListener("click",async()=>{
+      thumbButton.disabled=true;note.textContent="Menyimpan thumbnail ke YouTube…";
+      try{
+        const data=new FormData(form);data.append("id",video.id);
+        await apiFetch("/api/videos/settings",{method:"POST",body:data});
+        const result=await apiFetch("/api/youtube/thumbnail",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:video.id})});
+        note.textContent=result.message||"Thumbnail berhasil dipasang.";
+      }catch(err){note.textContent="Thumbnail gagal dipasang: "+err.message;}
+      finally{thumbButton.disabled=false;}
+    });actions.append(thumbButton);
+  }
   const status=el("span","Belum disimpan","save-status");actions.append(status);form.append(actions);
   c.append(form);
   const drive=el("a","Buka video panjang di Google Drive");drive.href=video.view||("https://drive.google.com/file/d/"+encodeURIComponent(video.id)+"/view");drive.target="_blank";drive.rel="noopener";c.append(drive);
