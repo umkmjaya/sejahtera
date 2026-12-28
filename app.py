@@ -446,6 +446,79 @@ def create_app():
             else:
                 jobs._save(job)
 
+    def upload_youtube_thumbnail(video_id, thumbnail_id):
+        from PIL import Image
+        import io
+        thumb_path = os.path.join(workdir, "yt-thumb-" + str(video_id))
+        store.download(thumbnail_id, thumb_path)
+        try:
+            with Image.open(thumb_path) as source:
+                image = source.convert("RGB")
+                image.thumbnail((1280, 720), Image.Resampling.LANCZOS)
+                output = io.BytesIO()
+                quality = 90
+                while True:
+                    output.seek(0)
+                    output.truncate(0)
+                    image.save(output, format="JPEG", quality=quality, optimize=True)
+                    if output.tell() <= 2 * 1024 * 1024 or quality <= 55:
+                        break
+                    quality -= 5
+                if output.tell() > 2 * 1024 * 1024:
+                    raise RuntimeError("Thumbnail masih melebihi batas 2 MB setelah kompresi.")
+                refresh = os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip()
+                cid = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
+                secret = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
+                token_response = requests.post(storage_mod.TOKEN_URL, timeout=30, data={
+                    "client_id": cid, "client_secret": secret,
+                    "refresh_token": refresh, "grant_type": "refresh_token"})
+                if token_response.status_code != 200:
+                    raise RuntimeError("Token YouTube gagal diperbarui: " + token_response.text[:250])
+                access = token_response.json()["access_token"]
+                response = requests.post(
+                    "https://www.googleapis.com/upload/youtube/v3/thumbnails/set",
+                    params={"videoId": video_id},
+                    headers={"Authorization": "Bearer " + access, "Content-Type": "image/jpeg"},
+                    data=output.getvalue(), timeout=120)
+                if response.status_code not in (200, 201):
+                    raise RuntimeError("YouTube menolak thumbnail: " + response.text[:350])
+        finally:
+            try:
+                os.remove(thumb_path)
+            except OSError:
+                pass
+
+    @app.post("/api/youtube/thumbnail")
+    @login_required
+    def youtube_set_thumbnail():
+        body = request.get_json(silent=True) or {}
+        file_id = str(body.get("id", "")).strip()
+        job = next((item for item in jobs.jobs.values()
+                    if item.get("output") == file_id), None) if jobs else None
+        if not job or not store:
+            return jsonify(error="Data video tidak ditemukan."), 404
+        meta = job.get("youtube", {})
+        video_id = meta.get("video_id")
+        thumbnail_id = meta.get("thumbnail")
+        if not video_id:
+            return jsonify(error="Video YouTube belum memiliki ID upload."), 400
+        if not thumbnail_id:
+            return jsonify(error="Pilih file thumbnail, lalu klik Simpan pengaturan terlebih dahulu."), 400
+        try:
+            upload_youtube_thumbnail(video_id, thumbnail_id)
+            meta["thumbnail_uploaded"] = True
+            meta["thumbnail_error"] = ""
+            job["youtube"] = meta
+            persist_video_job(job)
+            return jsonify(ok=True, message="Thumbnail berhasil dipasang di YouTube.")
+        except Exception as exc:
+            app.logger.exception("Gagal memasang thumbnail untuk %s", video_id)
+            meta["thumbnail_uploaded"] = False
+            meta["thumbnail_error"] = str(exc)[:400]
+            job["youtube"] = meta
+            persist_video_job(job)
+            return jsonify(error=str(exc)[:400]), 502
+
     def youtube_upload_worker(job, file_id):
         folder = os.path.join(workdir, "youtube-" + job["id"])
         local = os.path.join(folder, "video.mp4")
@@ -522,20 +595,14 @@ def create_app():
                 raise RuntimeError("YouTube tidak mengembalikan ID video.")
             thumb_id = meta.get("thumbnail")
             if thumb_id:
-                thumb_path = os.path.join(folder, "thumbnail")
-                store.download(thumb_id, thumb_path)
-                if os.path.getsize(thumb_path) <= 2 * 1024 * 1024:
-                    mime = meta.get("thumbnail_mime", "image/jpeg")
-                    if mime not in {"image/jpeg", "image/png"}:
-                        mime = "image/jpeg"
-                    with open(thumb_path, "rb") as image_file:
-                        thumb_response = requests.post(
-                            "https://www.googleapis.com/upload/youtube/v3/thumbnails/set",
-                            params={"videoId": video_id},
-                            headers={"Authorization": "Bearer " + access},
-                            files={"media": ("thumbnail", image_file, mime)}, timeout=120)
-                    if thumb_response.status_code not in (200, 201):
-                        app.logger.warning("Thumbnail YouTube gagal: %s", thumb_response.text[:300])
+                try:
+                    upload_youtube_thumbnail(video_id, thumb_id)
+                    job["youtube"]["thumbnail_uploaded"] = True
+                    job["youtube"]["thumbnail_error"] = ""
+                except Exception as thumb_exc:
+                    job["youtube"]["thumbnail_uploaded"] = False
+                    job["youtube"]["thumbnail_error"] = str(thumb_exc)[:400]
+                    app.logger.exception("Thumbnail YouTube gagal untuk %s", video_id)
             job["youtube"].update(status="uploaded", progress=100, step="Upload selesai. Video sudah tersimpan di YouTube.", video_id=video_id,
                                   url="https://www.youtube.com/watch?v=" + video_id,
                                   uploaded_at=time.time(), error="")
