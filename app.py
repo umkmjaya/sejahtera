@@ -221,6 +221,7 @@ def create_app():
             for video in videos:
                 job = by_output.get(video["id"])
                 video["youtube"] = (job or {}).get("youtube", {})
+                video["shorts"] = (job or {}).get("shorts", [])
             return jsonify(videos=videos)
         except Exception as e:
             logging.exception("Gagal membaca Drive")
