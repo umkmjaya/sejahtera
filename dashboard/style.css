@@ -35,3 +35,17 @@ header .link{margin-left:auto}
 .stats span{display:block;font-size:2rem;color:var(--accent)}
 label{display:block;margin-bottom:8px}
 input[type=email],select{width:100%;margin-top:4px;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+
+/* Menu di sebelah kiri */
+#app{display:flex;min-height:100vh}
+#app>header{flex:0 0 200px;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:20px;padding:20px 12px;border-bottom:0;border-right:1px solid var(--line);position:sticky;top:0;height:100vh}
+#app>header nav{display:flex;flex-direction:column;gap:4px}
+#app>header nav a{display:block;padding:10px 12px}
+#app>header .link{margin:auto 0 0;text-align:left;padding:10px 12px}
+#app>main{flex:1;min-width:0;width:100%}
+@media (max-width:600px){
+  #app>header{flex-basis:108px;padding:16px 6px;font-size:.85rem}
+  #app>header nav a,#app>header .link{padding:10px 6px}
+  #app>main{padding:12px}
+  .stats{grid-template-columns:1fr}
+}
