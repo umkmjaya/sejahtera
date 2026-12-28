@@ -184,11 +184,31 @@ if(playlistForm)playlistForm.addEventListener("submit",async e=>{
 });
 
 async function loadYoutubeConnection(){
-  const status=$("youtube-connection-status"),error=$("youtube-connect-error"),button=$("youtube-connect");
+  const status=$("youtube-connection-status"),error=$("youtube-connect-error"),button=$("youtube-connect"),help=$("youtube-setup-help");
   if(!status)return;
-  status.textContent="Memeriksa koneksi YouTube…";error.textContent="";
-  try{const data=await apiFetch("/api/youtube/connection");status.textContent=data.connected?"Kredensial YouTube sudah terpasang di Railway.":"Belum terhubung. Tambahkan OAuth Client YouTube terpisah di Railway.";button.textContent=data.connected?"Hubungkan ulang YouTube":"Hubungkan YouTube";}
-  catch(err){status.textContent="Status koneksi belum dapat diperiksa.";error.textContent=err.message;}
+  status.textContent="Memverifikasi token dan channel YouTube…";error.textContent="";
+  if(help)help.hidden=true;
+  try{
+    const data=await apiFetch("/api/youtube/connection");
+    if(data.connected){
+      status.textContent="YouTube terhubung dan terverifikasi"+(data.channel?" — "+data.channel:"")+".";
+      button.textContent="Otorisasi ulang YouTube";
+      if(help)help.hidden=true;
+    }else if(data.configured){
+      status.textContent="Kredensial terpasang, tetapi channel belum berhasil diverifikasi.";
+      error.textContent=data.verification_error||"Periksa kembali izin OAuth YouTube.";
+      button.textContent="Hubungkan ulang YouTube";
+      if(help)help.hidden=true;
+    }else{
+      status.textContent="YouTube belum terhubung. Kredensial YouTube belum lengkap di Railway.";
+      button.textContent="Hubungkan YouTube";
+      if(help)help.hidden=false;
+    }
+  }catch(err){
+    status.textContent="Status koneksi belum dapat diperiksa.";
+    error.textContent=err.message;
+    button.textContent="Coba periksa lagi";
+  }
 }
 const youtubeConnectButton=$("youtube-connect");
 if(youtubeConnectButton)youtubeConnectButton.addEventListener("click",async()=>{
