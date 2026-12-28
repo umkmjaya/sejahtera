@@ -139,11 +139,50 @@ function videoCard(video){
 let lastVideosSignature=null;
 function fillVideos(videos,force=false){const signature=JSON.stringify(videos);if(!force&&signature===lastVideosSignature)return;lastVideosSignature=signature;$("videos").replaceChildren(...(videos.length?videos.map(videoCard):[el("p","Belum ada video jadi.","muted")]));}
 async function load(){const notice=$("notice"),detail=$("notice-detail");const results=await Promise.allSettled([apiFetch("/api/jobs"),apiFetch("/api/videos")]);const labels=["Daftar pekerjaan render (/api/jobs)","Daftar video Google Drive (/api/videos)"];const errors=[];results.forEach((r,i)=>{if(r.status==="rejected")errors.push(labels[i]+": "+r.reason.message);});if(errors.length){notice.hidden=false;notice.textContent="Gagal memuat data ("+errors.length+" sumber).";detail.hidden=false;detail.textContent=errors.join("\n\n--------------------\n\n");}else{notice.hidden=true;detail.hidden=true;const jobs=results[0].value.jobs||[],videos=results[1].value.videos||[];const count=s=>jobs.filter(j=>s.includes(j.status)).length;$("n-total").textContent=jobs.length;$("n-jalan").textContent=count(["antre","proses"]);$("n-selesai").textContent=count(["selesai"]);$("n-gagal").textContent=count(["gagal"]);fill("render-jobs",jobs,"Belum ada proses render.");fillVideos(videos);}}
-function route(){const page=["buat","jadi"].includes(location.hash.slice(1))?location.hash.slice(1):"ringkasan";document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==page);document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.hash==="#"+page));}
+async function loadPlaylists(){
+  const root=$("playlist-list");
+  if(!root)return;
+  root.replaceChildren(el("p","Memuat playlist…","muted"));
+  try{
+    const data=await apiFetch("/api/youtube/playlists");
+    const items=data.playlists||[];
+    if(!items.length){root.replaceChildren(el("p","Belum ada playlist di channel ini.","muted"));return;}
+    root.replaceChildren(...items.map(p=>{
+      const c=el("article","","card");
+      c.append(el("strong",p.title),el("p",p.count+" video · "+p.privacy,"muted"));
+      const link=el("a","Buka di YouTube");link.href=p.url;link.target="_blank";link.rel="noopener";c.append(link);
+      const f=el("form","","playlist-add-form");
+      const input=el("input");input.name="video_id";input.required=true;input.maxLength=11;input.placeholder="ID video YouTube (11 karakter)";
+      const button=el("button","Tambahkan video","secondary");button.type="submit";
+      const status=el("span","","muted");
+      f.append(input,button);
+      f.addEventListener("submit",async e=>{
+        e.preventDefault();button.disabled=true;status.textContent="Menambahkan…";
+        try{await apiFetch("/api/youtube/playlist-items",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({playlist_id:p.id,video_id:input.value.trim()})});status.textContent="Video berhasil ditambahkan.";input.value="";await loadPlaylists();}
+        catch(err){status.textContent=err.message;}
+        finally{button.disabled=false;}
+      });
+      c.append(f,status);return c;
+    }));
+  }catch(err){
+    root.replaceChildren(el("p",err.message,"error"));
+  }
+}
+const playlistForm=$("playlist-form");
+if(playlistForm)playlistForm.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const button=playlistForm.querySelector('button[type="submit"]');
+  const error=$("playlist-error");error.textContent="";button.disabled=true;
+  const values=Object.fromEntries(new FormData(playlistForm).entries());
+  try{await apiFetch("/api/youtube/playlists",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});playlistForm.reset();await loadPlaylists();}
+  catch(err){error.textContent=err.message;}
+  finally{button.disabled=false;}
+});
+function route(){const page=["buat","jadi","playlist"].includes(location.hash.slice(1))?location.hash.slice(1):"ringkasan";document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==page);document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.hash==="#"+page));if(page==="playlist"&&session)loadPlaylists();}
 for(let i=1;i<=6;i++){const label=el("label","Lagu "+i+" ","slot"),input=el("input");input.type="file";input.accept=".mp3,.wav,.m4a,.aac,.flac,.ogg";input.name="song"+i;label.append(input);$("slots").append(label);}
 const videoInput=$("background-video");for(let i=1;i<=6;i++)$("hours").append(new Option(i+" jam",i));
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-error").textContent="";try{await auth("password",Object.fromEntries(new FormData(e.target)));e.target.reset();show(true);}catch(err){$("login-error").textContent=err.message;}});
 $("create-form").addEventListener("submit",async e=>{e.preventDefault();const button=$("render-button"),status=$("upload-status"),data=new FormData();data.append("title",$("title").value);data.append("hours",$("hours").value);for(let i=1;i<=6;i++){const f=document.querySelector('input[name="song'+i+'"]').files[0];if(f)data.append("song"+i,f);}if(videoInput.files[0])data.append("video",videoInput.files[0]);button.disabled=true;status.textContent="Mengunggah file… jangan tutup halaman.";try{const result=await apiFetch("/api/jobs",{method:"POST",body:data});status.textContent="Upload berhasil. Pekerjaan "+result.id+" masuk antrean render.";e.target.reset();load();}catch(err){status.textContent=err.message;diagnostic("Upload & render",err.message);}finally{button.disabled=false;}});
 $("logout").onclick=()=>show(false);window.addEventListener("hashchange",route);route();
-function show(loggedIn){if(!loggedIn)setSession(null);$("login").hidden=loggedIn;$("app").hidden=!loggedIn;clearInterval(timer);if(loggedIn){load();timer=setInterval(load,5000);}}
+function show(loggedIn){if(!loggedIn)setSession(null);$("login").hidden=loggedIn;$("app").hidden=!loggedIn;clearInterval(timer);if(loggedIn){route();load();timer=setInterval(load,5000);}}
 show(Boolean(session));
