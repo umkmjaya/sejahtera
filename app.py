@@ -233,7 +233,26 @@ def create_app():
             by_output = {j.get("output"): j for j in jobs.jobs.values()} if jobs else {}
             for video in videos:
                 job = by_output.get(video["id"])
-                video["youtube"] = (job or {}).get("youtube", {})
+                meta = (job or {}).get("youtube", {})
+                # Terapkan disclosure AI pada semua video lama yang pernah diunggah
+                # dan belum tercatat berhasil diperbarui.
+                if job and meta.get("video_id") and meta.get("status") == "uploaded" and not meta.get("ai_disclosure_set"):
+                    try:
+                        ai_data, ai_error = youtube_request(
+                            "PUT", "videos", params={"part": "status"},
+                            json={"id": meta["video_id"], "status": {"containsSyntheticMedia": True}})
+                        if ai_error:
+                            meta["ai_disclosure_error"] = ai_error[0]
+                            app.logger.error("Disclosure AI gagal untuk %s: %s", meta["video_id"], ai_error[0])
+                        else:
+                            meta["ai_disclosure_set"] = True
+                            meta["ai_disclosure_error"] = ""
+                            job["youtube"] = meta
+                            persist_video_job(job)
+                    except Exception as ai_exc:
+                        meta["ai_disclosure_error"] = str(ai_exc)[:300]
+                        app.logger.exception("Gagal mengatur disclosure AI untuk %s", meta["video_id"])
+                video["youtube"] = meta
                 video["shorts"] = (job or {}).get("shorts", [])
             return jsonify(videos=videos)
         except Exception as e:
@@ -548,7 +567,9 @@ def create_app():
             privacy = meta.get("privacy", "private")
             if privacy not in {"public", "unlisted", "private"}:
                 privacy = "private"
-            status = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}
+            # Musik AI menjadi fokus utama video, jadi disclosure selalu Ya.
+            status = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False,
+                      "containsSyntheticMedia": True}
             scheduled = (meta.get("scheduled_at") or "").strip()
             if scheduled:
                 from datetime import datetime, timezone, timedelta
@@ -605,7 +626,8 @@ def create_app():
                     app.logger.exception("Thumbnail YouTube gagal untuk %s", video_id)
             job["youtube"].update(status="uploaded", progress=100, step="Upload selesai. Video sudah tersimpan di YouTube.", video_id=video_id,
                                   url="https://www.youtube.com/watch?v=" + video_id,
-                                  uploaded_at=time.time(), error="")
+                                  uploaded_at=time.time(), error="",
+                                  ai_disclosure_set=True, ai_disclosure_error="")
         except Exception as exc:
             app.logger.exception("Upload YouTube gagal untuk %s", job.get("id"))
             job["youtube"].update(status="failed", step="Upload gagal.", error=str(exc)[:500])
