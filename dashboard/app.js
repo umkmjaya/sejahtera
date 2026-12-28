@@ -9,6 +9,34 @@ async function auth(grant,body){const target=url+"/auth/v1/token?grant_type="+gr
 async function apiFetch(path,options={},retry=true){if(!session||!session.access_token)throw new Error("Silakan masuk kembali.");const target=api+path;const headers={...(options.headers||{}),Authorization:"Bearer "+session.access_token};let r;try{r=await fetch(target,{...options,headers});}catch(e){throw networkError("Railway API "+path,target,e);}if(r.status===401&&retry&&session.refresh_token){try{await auth("refresh_token",{refresh_token:session.refresh_token});return apiFetch(path,options,false);}catch(e){show(false);throw new Error("Sesi habis saat mengakses "+target+". Detail: "+e.message);}}const raw=await r.text().catch(()=>"(respons tidak terbaca)");let data={};try{data=raw?JSON.parse(raw):{};}catch(e){throw new Error("Respons server bukan JSON.\nURL: "+target+"\nHTTP: "+r.status+"\nRespons: "+raw.slice(0,500));}if(!r.ok)throw new Error("Railway API gagal.\nURL: "+target+"\nHTTP: "+r.status+" "+r.statusText+"\nRespons: "+(data.error||raw).slice(0,500));return data;}
 function card(job){const c=el("div","","card job-card");const created=job.created?new Date(job.created*1000).toLocaleString("id-ID"):"";const pct=Math.max(0,Math.min(100,Number(job.progress)||0));const labels={antre:"Menunggu antrean",proses:"Sedang diproses",selesai:"Selesai",gagal:"Gagal"};c.append(el("strong",job.title+" · "+job.hours+" jam"),el("p",(labels[job.status]||job.status)+" · "+created,"muted"));const meter=el("div","","job-progress");const bar=el("progress");bar.max=100;bar.value=pct;bar.setAttribute("aria-label","Progres render "+pct+" persen");meter.append(bar);const line=el("div","","job-progress-line");line.append(el("strong",pct+"%"),el("span",job.status==="selesai"?"100% selesai":job.status==="gagal"?"Proses terhenti":"Pembaruan otomatis"));meter.append(line);c.append(meter);if(job.step)c.append(el("p",job.step,"job-step"));if(job.status==="gagal")c.append(el("p",job.error||"Render gagal.","error"));if(job.status==="selesai"&&job.output){const a=el("a","Buka di Google Drive");a.href="https://drive.google.com/file/d/"+encodeURIComponent(job.output)+"/view";a.target="_blank";a.rel="noopener";c.append(a);}if(job.name){const a=el("a",job.name);a.href=job.view||job.download||"#";a.target="_blank";c.append(a);}return c;}
 function fill(id,jobs,empty){$(id).replaceChildren(...(jobs.length?jobs.map(card):[el("p",empty,"muted")]));}
+function makeYoutubeMetadata(seed,hours){
+  const raw=(seed||"Peaceful Instrumental Music").replace(/\\.mp4$/i,"").replace(/[_-]+/g," ").replace(/\\s+/g," ").trim();
+  const lower=raw.toLowerCase();
+  const tags=["relaxing instrumental music","peaceful music","calming music","background music","stress relief music","music for relaxation","serenity zen studio"];
+  let mood="Relaxation", use="relaxation, quiet time, and unwinding", scene="peaceful instrumental music";
+  if(/sleep|deep sleep|insomnia|bedtime/.test(lower)){mood="Deep Sleep";use="sleep, bedtime, and a calm nighttime routine";scene="soothing instrumental music for deep sleep";}
+  else if(/focus|study|concentration|work/.test(lower)){mood="Focus & Study";use="studying, reading, working, and concentration";scene="calm instrumental background music for focus and study";}
+  else if(/meditat|mindful|yoga|zen/.test(lower)){mood="Meditation";use="meditation, mindfulness, yoga, and breathing exercises";scene="peaceful meditation instrumental music";}
+  else if(/rain|rainy|storm|thunder/.test(lower)){mood="Rainy Relaxation";use="relaxing, reading, sleeping, and enjoying a peaceful rainy atmosphere";scene="soft instrumental music with a peaceful rainy atmosphere";tags.push("rain sounds","rainy night ambience","relaxing rain music");}
+  else if(/ocean|ocean waves|sea|beach|wave/.test(lower)){mood="Ocean Relaxation";use="relaxation, meditation, reading, and peaceful background listening";scene="peaceful instrumental music inspired by the ocean";tags.push("ocean waves","ocean ambience","sea sounds");}
+  else if(/piano/.test(lower)){scene="soft relaxing piano music";tags.push("relaxing piano","soft piano music","peaceful piano");}
+  else if(/guitar/.test(lower)){scene="gentle relaxing guitar instrumentals";tags.push("relaxing guitar","acoustic instrumental","soft guitar music");}
+  else if(/ambient|atmospher/.test(lower)){scene="calm ambient instrumental music";tags.push("ambient music","peaceful ambience","calm soundscape");}
+  const duration=hours?hours+" Hours":"Long Play";
+  let title;
+  if(/rain/.test(lower)&&/piano/.test(lower)) title="Rainy Night Piano for Relaxation & Sleep | "+duration;
+  else if(/piano/.test(lower)) title="Peaceful Piano Music for "+mood+" | "+duration;
+  else if(/sleep|deep sleep/.test(lower)) title="Soothing Instrumental Music for Deep Sleep | "+duration;
+  else if(/focus|study|concentration|work/.test(lower)) title="Calm Instrumental Music for Focus & Study | "+duration;
+  else if(/meditat|mindful|yoga|zen/.test(lower)) title="Peaceful Meditation Music for Mind & Body | "+duration;
+  else title="Peaceful Instrumental Music for Relaxation | "+duration;
+  const description="Settle into a calmer moment with "+scene+".\\n\\nThis long-play instrumental session is created for "+use+". Let the gentle sounds play in the background while you take a break, read, rest, or make space for a peaceful moment.\\n\\n🎧 For the best experience, listen at a comfortable volume.\\n\\nIf this music helps you relax, consider liking the video and subscribing to Serenity Zen Studio for more peaceful instrumental sessions.\\n\\n#RelaxingMusic #InstrumentalMusic #"+mood.replace(/[^a-z0-9]+/gi,"");
+  tags.push("instrumental music","calm instrumental","peaceful background music","relaxing background music","music for stress relief","soothing music",...raw.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>2));
+  const unique=[...new Set(tags)].filter(Boolean);
+  let tagText="";
+  for(const tag of unique){const next=tagText?tagText+", "+tag:tag;if(next.length>500)break;tagText=next;}
+  return {title:title.slice(0,100),description:description.slice(0,5000),tags:tagText};
+}
 function videoCard(video){
   const group=el("article","","video-group");
   const c=el("div","","card video-ready-card");
@@ -37,6 +65,18 @@ function videoCard(video){
     catch(err){status.textContent=err.message;}
     finally{button.disabled=false;}
   });
+  const autoButton=el("button","Isi metadata otomatis","secondary");
+  autoButton.type="button";
+  autoButton.addEventListener("click",()=>{
+    const generated=makeYoutubeMetadata(titleInput.value||fallbackTitle,hours);
+    titleInput.value=generated.title;
+    desc.value=generated.description;
+    tags.value=generated.tags;
+    heading.textContent=generated.title;
+    autoButton.textContent="Metadata berhasil dibuat";
+    setTimeout(()=>autoButton.textContent="Isi metadata otomatis",2500);
+  });
+  form.append(autoButton);
   const titleLabel=el("label","Judul YouTube");
   const titleInput=el("input");titleInput.type="text";titleInput.name="title";titleInput.maxLength=100;titleInput.value=settings.title||fallbackTitle;titleLabel.append(titleInput);form.append(titleLabel);
   const descLabel=el("label","Deskripsi");
