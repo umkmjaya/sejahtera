@@ -12,9 +12,9 @@ function fill(id,jobs,empty){$(id).replaceChildren(...(jobs.length?jobs.map(card
 function videoCard(video){
   const c=el("article","","card video-ready-card");
   const filename=video.name||"Video tanpa nama";
-  const match=filename.match(/\\s-\\s(\\d+)\\sjam\\s-\\s[^/]+\\.mp4$/i);
+  const match=filename.match(/\s-\s(\d+)\sjam\s-\s[^/]+\.mp4$/i);
   const hours=match?match[1]:"";
-  const fallbackTitle=filename.replace(/\\s-\\s\\d+\\sjam\\s-\\s[^/]+\\.mp4$/i,"").replace(/\\.mp4$/i,"");
+  const fallbackTitle=filename.replace(/\s-\s\d+\sjam\s-\s[^/]+\.mp4$/i,"").replace(/\.mp4$/i,"");
   const settings=video.youtube||{};
   const heading=el("h2",settings.title||fallbackTitle,"video-ready-title");
   c.append(heading);
