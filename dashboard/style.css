@@ -305,3 +305,23 @@ input[type=file]::file-selector-button{background:#2a3d50;color:#e9e2d2}
 .job-progress-line{display:flex;justify-content:space-between;gap:12px;margin-top:7px;color:var(--muted);font-size:12px}
 .job-progress-line strong{color:#e8ddc2;font-size:14px}
 .job-step{margin:8px 0 0!important;color:#d5dfdf;font-size:13px}
+
+
+/* Video library and YouTube preparation workspace */
+#videos>.video-ready-card{padding:22px;margin:18px 0 24px}
+.video-ready-title{margin:0 0 14px;font-size:21px;letter-spacing:-.4px}
+.video-ready-title:after{display:none}
+.video-player{display:block;width:100%;aspect-ratio:16/9;height:auto;border:0;border-radius:14px;background:#05080d}
+.video-ready-card>.muted{margin:9px 0 15px}
+.youtube-prep-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin:20px 0 12px;padding-top:16px;border-top:1px solid var(--line)}
+.youtube-prep-form label{min-width:0}
+.youtube-prep-form label:nth-child(2),.youtube-prep-form label:nth-child(3){grid-column:1/-1}
+.youtube-prep-form textarea{display:block;width:100%;margin-top:7px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;outline:none;background:#0c101b;color:var(--text);font:inherit;resize:vertical}
+.youtube-prep-form textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(169,185,210,.13)}
+.youtube-prep-form input[type="datetime-local"]{display:block;width:100%;min-height:48px;margin-top:7px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#0c101b;color:var(--text)}
+.thumbnail-preview{display:block;grid-column:1/-1;width:min(100%,480px);aspect-ratio:16/9;object-fit:cover;border-radius:12px;border:1px solid var(--line);margin:0 0 12px}
+.video-prep-actions{grid-column:1/-1;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.video-prep-actions .primary{width:auto;min-width:190px;margin:0}
+.save-status{color:var(--muted);font-size:12px}
+.video-filename{font-size:12px;overflow-wrap:anywhere}
+@media(max-width:650px){.youtube-prep-form{grid-template-columns:1fr}.youtube-prep-form label,.youtube-prep-form label:nth-child(2),.youtube-prep-form label:nth-child(3){grid-column:1}.video-prep-actions .primary{width:100%}}
