@@ -439,9 +439,11 @@ def create_app():
         os.makedirs(folder, exist_ok=True)
         local = os.path.join(folder, "video.mp4")
         try:
-            job["youtube"].update(status="uploading", progress=0, error="")
+            job["youtube"].update(status="uploading", progress=0, step="Mengunduh video dari Google Drive…", error="")
             persist_video_job(job)
             store.download(file_id, local)
+            job["youtube"].update(progress=0, step="Video siap. Menghubungkan ke YouTube…")
+            persist_video_job(job)
             size = os.path.getsize(local)
             if not size:
                 raise RuntimeError("File video kosong.")
@@ -499,7 +501,7 @@ def create_app():
                     if response.status_code != 308:
                         raise RuntimeError("Upload YouTube gagal: " + response.text[:400])
                     sent = end + 1
-                    job["youtube"].update(progress=min(99, int(sent * 100 / size)))
+                    job["youtube"].update(progress=min(99, int(sent * 100 / size)), step="Mengunggah video ke YouTube…")
                     persist_video_job(job)
                 else:
                     raise RuntimeError("Upload YouTube belum mengembalikan hasil akhir.")
@@ -522,12 +524,12 @@ def create_app():
                             files={"media": ("thumbnail", image_file, mime)}, timeout=120)
                     if thumb_response.status_code not in (200, 201):
                         app.logger.warning("Thumbnail YouTube gagal: %s", thumb_response.text[:300])
-            job["youtube"].update(status="uploaded", progress=100, video_id=video_id,
+            job["youtube"].update(status="uploaded", progress=100, step="Upload selesai. Video sudah tersimpan di YouTube.", video_id=video_id,
                                   url="https://www.youtube.com/watch?v=" + video_id,
                                   uploaded_at=time.time(), error="")
         except Exception as exc:
             app.logger.exception("Upload YouTube gagal untuk %s", job.get("id"))
-            job["youtube"].update(status="failed", error=str(exc)[:500])
+            job["youtube"].update(status="failed", step="Upload gagal.", error=str(exc)[:500])
         finally:
             persist_video_job(job)
             shutil.rmtree(folder, ignore_errors=True)
