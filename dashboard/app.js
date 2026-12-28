@@ -31,8 +31,20 @@ function makeYoutubeMetadata(seed,hours){
   else if(/meditat|mindful|yoga|zen/.test(lower)) title="Peaceful Meditation Music for Mind & Body | "+duration;
   else title="Peaceful Instrumental Music for Relaxation | "+duration;
   const description="Settle into a calmer moment with "+scene+".\n\nThis long-play instrumental session is created for "+use+". Let the gentle sounds play in the background while you take a break, read, rest, or make space for a peaceful moment.\n\n🎧 For the best experience, listen at a comfortable volume.\n\nIf this music helps you relax, consider liking the video and subscribing to Serenity Zen Studio for more peaceful instrumental sessions.\n\n#RelaxingMusic #InstrumentalMusic #"+mood.replace(/[^a-z0-9]+/gi,"");
-  tags.push("instrumental music","calm instrumental","peaceful background music","relaxing background music","music for stress relief","soothing music",...raw.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>2));
-  const unique=[...new Set(tags)].filter(Boolean);
+  const ignoredWords=new Set(["jam","hour","hours","hr","hrs","minute","minutes","min","mins","second","seconds","sec","secs","video","final","render"]);
+  const titleWords=raw.toLowerCase().split(/[^a-z0-9]+/).filter(w=>
+    w.length>2 &&
+    !ignoredWords.has(w) &&
+    !/^\\d+$/.test(w) &&
+    !/^[a-f0-9]{8,}$/i.test(w) &&
+    !/^[a-z0-9]{12,}$/i.test(w)
+  );
+  tags.push("instrumental music","calm instrumental","peaceful background music","relaxing background music","music for stress relief","soothing music",...titleWords);
+  const unique=[...new Set(tags.map(tag=>tag.trim().replace(/\\s+/g," ")))].filter(tag=>
+    tag &&
+    !/(^|\\s)(jam|hours?|hrs?|minutes?|mins?)(\\s|$)/i.test(tag) &&
+    !/(^|\\s)[a-f0-9]{8,}(\\s|$)/i.test(tag)
+  );
   let tagText="";
   for(const tag of unique){const next=tagText?tagText+", "+tag:tag;if(next.length>500)break;tagText=next;}
   return {title:title.slice(0,100),description:description.slice(0,5000),tags:tagText};
