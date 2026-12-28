@@ -131,3 +131,53 @@ video{display:block;width:100%;margin-top:12px;border-radius:13px;background:#05
   .card{padding:17px;border-radius:15px}
   #login{margin:8vh auto}
 }
+
+
+/* Serenity Zen Studio brand layer */
+:root{
+  --bg:#0b1422;--panel:#121f31;--panel-2:#1a2b40;--line:#2b4054;
+  --text:#f4f2ec;--muted:#aab8c5;--accent:#a9b9d2;--accent-2:#d7c59b;
+  --shadow:0 24px 70px rgba(0,0,0,.25)
+}
+body{
+  background:
+    radial-gradient(ellipse at 10% 0%,rgba(124,157,190,.16),transparent 34%),
+    radial-gradient(ellipse at 95% 15%,rgba(205,183,133,.09),transparent 28%),
+    linear-gradient(145deg,#0b1422,#101c2b 58%,#0c1724);
+}
+#app>header{background:rgba(10,20,33,.91);border-right-color:rgba(188,204,216,.12)}
+#app>header strong:before{
+  content:"☾";font-family:Georgia,serif;font-size:25px;
+  color:#172333;background:linear-gradient(145deg,#e4d4ad,#9eb2c8);
+  box-shadow:0 8px 26px rgba(198,181,143,.18)
+}
+#app>header nav a.on{
+  color:#f2e7ce;border-color:rgba(215,197,155,.2);
+  background:linear-gradient(100deg,rgba(183,164,125,.17),rgba(120,148,174,.06));
+  box-shadow:inset 3px 0 var(--accent-2)
+}
+#app>header nav a:hover{background:rgba(255,255,255,.04)}
+#app>header .link:hover{background:rgba(215,197,155,.09);color:#e9d9b8}
+h1:after{background:linear-gradient(90deg,#a9b9d2,#d7c59b)}
+.card{background:linear-gradient(145deg,rgba(25,42,61,.96),rgba(16,29,45,.97));border-color:rgba(174,193,207,.14)}
+.stats .card:after{background:var(--accent-2);box-shadow:0 0 16px rgba(215,197,155,.55)}
+.primary{
+  background:linear-gradient(105deg,#aebfd2,#e0d0aa);color:#152234;
+  box-shadow:0 10px 28px rgba(177,192,205,.13)
+}
+.primary:hover:not(:disabled){box-shadow:0 14px 34px rgba(177,192,205,.2)}
+input:focus,select:focus,textarea:focus{border-color:#b9c8d6;box-shadow:0 0 0 3px rgba(169,185,210,.13)}
+input[type=file]::file-selector-button{background:#2a3d50;color:#e9e2d2}
+.notice{border-color:rgba(215,197,155,.24);background:rgba(215,197,155,.06);color:#e7d9b9}
+.eyebrow{margin:0 0 9px;color:#d7c59b;font-size:10px;font-weight:800;letter-spacing:2.1px}
+.page-lead{max-width:720px;margin:14px 0 26px;color:#aebdca;font-size:15px;line-height:1.8}
+.brand-tagline{margin:-20px 10px 0;color:#91a2b3;font-family:Georgia,serif;font-size:12px;font-style:italic;letter-spacing:.3px}
+.brand-mark{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 17px;border:1px solid rgba(215,197,155,.25);border-radius:50%;background:linear-gradient(145deg,rgba(215,197,155,.14),rgba(169,185,210,.08));color:#e1d1aa;font-family:Georgia,serif;font-size:34px}
+#login{text-align:center}
+#login .card{text-align:left}
+#login .eyebrow{text-align:center}
+#login h1{text-align:center;font-size:28px;letter-spacing:-.7px}
+#login h1:after{margin:14px auto 0}
+#login .brand-copy{margin:-15px 0 28px;color:#c2b797;text-align:center;font-family:Georgia,serif;font-style:italic}
+#login .card{border-color:rgba(215,197,155,.18)}
+@media(max-width:600px){.brand-tagline{display:none}}
