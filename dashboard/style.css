@@ -200,3 +200,28 @@ input[type=file]::file-selector-button{background:#2a3d50;color:#e9e2d2}
 }
 @media(max-width:1050px){#slots.slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){#slots.slots{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+
+
+/* Force all six audio inputs to stay on one horizontal row */
+#slots{
+  display:grid !important;
+  grid-template-columns:repeat(6,minmax(125px,1fr)) !important;
+  grid-auto-flow:column;
+  gap:8px !important;
+  width:100%;
+  overflow-x:auto;
+  padding-bottom:5px;
+}
+#slots .slot{
+  display:flex !important;
+  flex-direction:column;
+  align-items:stretch;
+  min-width:125px;
+  margin:0;
+  padding:8px;
+  gap:6px;
+}
+#slots .slot input[type=file]{width:100%;min-width:0;font-size:10px;padding:5px}
+@media(max-width:600px){
+  #slots{grid-template-columns:repeat(6,minmax(125px,1fr)) !important}
+}
