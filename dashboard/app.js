@@ -104,6 +104,16 @@ function videoCard(video){
   const schedule=el("input");schedule.type="datetime-local";schedule.name="scheduled_at";schedule.value=settings.scheduled_at||"";scheduleLabel.append(schedule);form.append(schedule);
   const note=el("p",settings.status==="uploaded"?"Video sudah dikirim ke YouTube.":settings.status==="uploading"?"Upload YouTube sedang berjalan ("+(settings.progress||0)+"%).":settings.status==="failed"?"Upload terakhir gagal: "+(settings.error||"Periksa koneksi Google."):"Simpan metadata terlebih dahulu, lalu klik Upload ke YouTube.","muted");
   form.append(note);
+  const uploadMeter=el("div","","youtube-upload-progress");
+  const uploadHead=el("div","","youtube-upload-progress-head");
+  const uploadStage=el("strong",settings.step||(settings.status==="uploading"?"Menyiapkan upload…":settings.status==="uploaded"?"Upload selesai":settings.status==="failed"?"Upload gagal":"Menunggu upload"));
+  const uploadPercent=el("span",Math.max(0,Math.min(100,Number(settings.progress)||0))+"%");
+  uploadHead.append(uploadStage,uploadPercent);
+  const uploadBar=el("progress");uploadBar.max=100;uploadBar.value=Math.max(0,Math.min(100,Number(settings.progress)||0));
+  uploadBar.setAttribute("aria-label","Progres upload YouTube");
+  uploadMeter.append(uploadHead,uploadBar);
+  if(settings.status==="uploading"||settings.status==="uploaded"||settings.status==="failed")form.append(uploadMeter);
+  if(settings.status==="failed"&&settings.error)form.append(el("p",settings.error,"error youtube-upload-error"));
   if(settings.status==="uploaded"&&settings.url){const uploadedLink=el("a","Buka video di YouTube");uploadedLink.href=settings.url;uploadedLink.target="_blank";uploadedLink.rel="noopener";form.append(uploadedLink);}
   const actions=el("div","","video-prep-actions");
   const save=el("button","Simpan pengaturan","primary");save.type="submit";actions.append(save);
