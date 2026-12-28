@@ -420,3 +420,27 @@ input[type=file]::file-selector-button{background:#2a3d50;color:#e9e2d2}
 }
 .youtube-prep-form .secondary:hover{background:rgba(215,197,155,.16)}
 .youtube-prep-form .secondary:disabled{opacity:.5;cursor:not-allowed}
+
+
+/* YouTube upload progress indicator */
+.youtube-upload-progress{
+  margin:10px 0 12px;padding:11px 12px;
+  border:1px solid rgba(169,185,210,.22);border-radius:10px;
+  background:rgba(10,20,33,.62)
+}
+.youtube-upload-progress-head{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  margin-bottom:8px;color:var(--muted);font-size:11px
+}
+.youtube-upload-progress-head strong{color:#e8ddc2;font-size:12px;font-weight:650}
+.youtube-upload-progress-head span{color:#e8ddc2;font-variant-numeric:tabular-nums;font-weight:750}
+.youtube-upload-progress progress{
+  display:block;width:100%;height:10px;overflow:hidden;
+  border:0;border-radius:99px;background:#25394b;accent-color:#d7c59b
+}
+.youtube-upload-progress progress::-webkit-progress-bar{background:#25394b;border-radius:99px}
+.youtube-upload-progress progress::-webkit-progress-value{
+  background:linear-gradient(90deg,#a9b9d2,#d7c59b);border-radius:99px;
+  transition:width .4s ease
+}
+.youtube-upload-error{font-size:12px;overflow-wrap:anywhere}
