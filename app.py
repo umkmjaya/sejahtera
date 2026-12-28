@@ -343,6 +343,133 @@ def create_app():
         if error: return jsonify(error=error[0]), error[1]
         return jsonify(playlists=[{'id': p['id'], 'title': p.get('snippet', {}).get('title', ''), 'description': p.get('snippet', {}).get('description', ''), 'privacy': p.get('status', {}).get('privacyStatus', 'private'), 'count': p.get('contentDetails', {}).get('itemCount', 0), 'url': 'https://www.youtube.com/playlist?list=' + p['id']} for p in data.get('items', [])])
 
+
+    def persist_video_job(job):
+        if jobs:
+            if jobs.db:
+                jobs.db.save(job)
+            else:
+                jobs._save(job)
+
+    def youtube_upload_worker(job, file_id):
+        folder = os.path.join(workdir, "youtube-" + job["id"])
+        os.makedirs(folder, exist_ok=True)
+        local = os.path.join(folder, "video.mp4")
+        try:
+            job["youtube"].update(status="uploading", progress=0, error="")
+            persist_video_job(job)
+            store.download(file_id, local)
+            size = os.path.getsize(local)
+            if not size:
+                raise RuntimeError("File video kosong.")
+            refresh = os.getenv("GOOGLE_REFRESH_TOKEN", "").strip()
+            cid = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+            secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+            token_response = requests.post(storage_mod.TOKEN_URL, timeout=30, data={
+                "client_id": cid, "client_secret": secret,
+                "refresh_token": refresh, "grant_type": "refresh_token"})
+            if token_response.status_code != 200:
+                raise RuntimeError("Token Google tidak memiliki izin upload YouTube. Hubungkan ulang Google.")
+            access = token_response.json()["access_token"]
+            meta = job.get("youtube", {})
+            title = (meta.get("title") or job.get("title") or "Serenity Zen Studio")[:100]
+            description = (meta.get("description") or "")[:5000]
+            tags = [t.strip() for t in re.split(r"[,\\n]", meta.get("tags", "")) if t.strip()][:500]
+            privacy = meta.get("privacy", "private")
+            if privacy not in {"public", "unlisted", "private"}:
+                privacy = "private"
+            status = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}
+            scheduled = (meta.get("scheduled_at") or "").strip()
+            if scheduled:
+                from datetime import datetime, timezone, timedelta
+                publish_at = datetime.fromisoformat(scheduled).replace(tzinfo=timezone(timedelta(hours=7))).astimezone(timezone.utc)
+                if publish_at.timestamp() > time.time() and privacy != "public":
+                    status["privacyStatus"] = "private"
+                    status["publishAt"] = publish_at.isoformat().replace("+00:00", "Z")
+            body = {"snippet": {"title": title, "description": description,
+                                "tags": tags, "categoryId": "10"},
+                    "status": status}
+            start = requests.post(
+                "https://www.googleapis.com/upload/youtube/v3/videos",
+                params={"uploadType": "resumable", "part": "snippet,status"},
+                headers={"Authorization": "Bearer " + access,
+                         "Content-Type": "application/json; charset=UTF-8",
+                         "X-Upload-Content-Length": str(size),
+                         "X-Upload-Content-Type": "video/mp4"},
+                json=body, timeout=60)
+            if start.status_code not in (200, 201) or not start.headers.get("Location"):
+                raise RuntimeError("YouTube gagal memulai upload: " + start.text[:400])
+            upload_url = start.headers["Location"]
+            sent, chunk_size = 0, 8 * 1024 * 1024
+            with open(local, "rb") as fh:
+                while sent < size:
+                    chunk = fh.read(chunk_size)
+                    end = sent + len(chunk) - 1
+                    response = requests.put(upload_url, data=chunk, headers={
+                        "Authorization": "Bearer " + access,
+                        "Content-Length": str(len(chunk)),
+                        "Content-Type": "video/mp4",
+                        "Content-Range": f"bytes {sent}-{end}/{size}"}, timeout=300)
+                    if response.status_code in (200, 201):
+                        uploaded = response.json()
+                        break
+                    if response.status_code != 308:
+                        raise RuntimeError("Upload YouTube gagal: " + response.text[:400])
+                    sent = end + 1
+                    job["youtube"].update(progress=min(99, int(sent * 100 / size)))
+                    persist_video_job(job)
+            else:
+                raise RuntimeError("Upload YouTube belum mengembalikan hasil akhir.")
+            video_id = uploaded.get("id")
+            if not video_id:
+                raise RuntimeError("YouTube tidak mengembalikan ID video.")
+            thumb_id = meta.get("thumbnail")
+            if thumb_id:
+                thumb_path = os.path.join(folder, "thumbnail")
+                store.download(thumb_id, thumb_path)
+                if os.path.getsize(thumb_path) <= 2 * 1024 * 1024:
+                    ext = os.path.splitext(str(thumb_id))[1].lower()
+                    mime = "image/png" if ext == ".png" else "image/jpeg"
+                    with open(thumb_path, "rb") as image_file:
+                        thumb_response = requests.post(
+                            "https://www.googleapis.com/upload/youtube/v3/thumbnails/set",
+                            params={"videoId": video_id},
+                            headers={"Authorization": "Bearer " + access},
+                            files={"media": ("thumbnail", image_file, mime)}, timeout=120)
+                    if thumb_response.status_code not in (200, 201):
+                        app.logger.warning("Thumbnail YouTube gagal: %s", thumb_response.text[:300])
+            job["youtube"].update(status="uploaded", progress=100, video_id=video_id,
+                                  url="https://www.youtube.com/watch?v=" + video_id,
+                                  uploaded_at=time.time(), error="")
+        except Exception as exc:
+            app.logger.exception("Upload YouTube gagal untuk %s", job.get("id"))
+            job["youtube"].update(status="failed", error=str(exc)[:500])
+        finally:
+            persist_video_job(job)
+            shutil.rmtree(folder, ignore_errors=True)
+
+    @app.post("/api/videos/upload")
+    @login_required
+    def upload_video_to_youtube():
+        body = request.get_json(silent=True) or {}
+        file_id = str(body.get("id", "")).strip()
+        if not store or not jobs:
+            return jsonify(error="Penyimpanan video belum tersedia."), 503
+        if file_id not in {v["id"] for v in store.list(["Video Jadi"])}:
+            return jsonify(error="Video tidak ditemukan di folder Video Jadi."), 404
+        job = next((item for item in jobs.jobs.values() if item.get("output") == file_id), None)
+        if not job:
+            return jsonify(error="Data render video tidak ditemukan."), 404
+        youtube = job.setdefault("youtube", {})
+        if youtube.get("status") == "uploading":
+            return jsonify(error="Video ini sedang diunggah."), 409
+        if youtube.get("status") == "uploaded":
+            return jsonify(error="Video ini sudah pernah diunggah.", youtube=youtube), 409
+        if not youtube.get("title") or not youtube.get("description"):
+            return jsonify(error="Simpan judul dan deskripsi YouTube terlebih dahulu."), 400
+        threading.Thread(target=youtube_upload_worker, args=(job, file_id), daemon=True).start()
+        return jsonify(ok=True, status="uploading"), 202
+
     @app.post('/api/youtube/playlists')
     @login_required
     def youtube_create_playlist():
