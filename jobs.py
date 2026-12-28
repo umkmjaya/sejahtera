@@ -134,5 +134,5 @@ class Jobs:
                       os.path.join(folder, job["video"]), out, seconds, folder, progress)
         name = f"{job['title']} - {job['hours']} jam - {job['id']}.mp4"
         progress(80, "Mengunggah video jadi ke Google Drive")
-        self.storage.upload(out, ["Video Jadi"], name, "video/mp4",
+        job["output"] = self.storage.upload(out, ["Video Jadi"], name, "video/mp4",
                             lambda x: progress(80 + int(x * 19), "Mengunggah video jadi"))

@@ -57,3 +57,8 @@ Status dan riwayat render disimpan di tabel `render_jobs` Supabase
 
     pip install -r requirements.txt
     STORAGE=local APP_PASSWORD=rahasia flask --app app:create_app run
+
+## Dasbor (Cloudflare Pages)
+
+Folder `dashboard/`, tanpa proses build. Login memakai akun Supabase Auth yang
+terdaftar di tabel `app_admins`.

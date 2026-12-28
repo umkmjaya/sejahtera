@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dasbor Studio Instrumen</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="login" class="narrow" hidden>
+  <form id="login-form" class="card">
+    <h1>Studio Instrumen</h1>
+    <label>Email <input type="email" name="email" autocomplete="username" required></label>
+    <label>Kata sandi <input type="password" name="password" autocomplete="current-password" required></label>
+    <p id="login-error" class="error" role="alert"></p>
+    <button class="primary">Masuk</button>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <header>
+    <strong>Studio Instrumen</strong>
+    <nav>
+      <a href="#ringkasan">Ringkasan</a>
+      <a href="#buat">Buat Lagu</a>
+      <a href="#jadi">Video Jadi</a>
+    </nav>
+    <button id="logout" class="link">Keluar</button>
+  </header>
+  <main>
+    <p id="notice" class="notice" hidden></p>
+
+    <section id="ringkasan">
+      <h1>Ringkasan</h1>
+      <div class="stats">
+        <div class="card"><span id="n-total">–</span>Total render</div>
+        <div class="card"><span id="n-jalan">–</span>Antre / proses</div>
+        <div class="card"><span id="n-selesai">–</span>Selesai</div>
+        <div class="card"><span id="n-gagal">–</span>Gagal</div>
+      </div>
+      <h2>Proses terbaru</h2>
+      <div id="recent"></div>
+    </section>
+
+    <section id="buat" hidden>
+      <h1>Buat Lagu</h1>
+      <p class="notice">Tampilan saja. Upload dan render aktif setelah server Railway dipasang.</p>
+      <form class="card" onsubmit="return false">
+        <label>Judul video <input type="text" maxlength="80" placeholder="Instrumen Santai"></label>
+        <h2>Lagu <small>minimal 1, diputar berurutan lalu diulang</small></h2>
+        <div id="slots"></div>
+        <h2>Video latar <small>1 video, 7–15 detik</small></h2>
+        <input type="file" accept=".mp4,.mov,.webm">
+        <h2>Durasi video</h2>
+        <select></select>
+        <button class="primary" disabled>Render video</button>
+      </form>
+    </section>
+
+    <section id="jadi" hidden>
+      <h1>Video Jadi</h1>
+      <div id="videos"></div>
+    </section>
+  </main>
+</div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
