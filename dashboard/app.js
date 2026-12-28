@@ -10,11 +10,12 @@ async function apiFetch(path,options={},retry=true){if(!session||!session.access
 function card(job){const c=el("div","","card job-card");const created=job.created?new Date(job.created*1000).toLocaleString("id-ID"):"";const pct=Math.max(0,Math.min(100,Number(job.progress)||0));const labels={antre:"Menunggu antrean",proses:"Sedang diproses",selesai:"Selesai",gagal:"Gagal"};c.append(el("strong",job.title+" · "+job.hours+" jam"),el("p",(labels[job.status]||job.status)+" · "+created,"muted"));const meter=el("div","","job-progress");const bar=el("progress");bar.max=100;bar.value=pct;bar.setAttribute("aria-label","Progres render "+pct+" persen");meter.append(bar);const line=el("div","","job-progress-line");line.append(el("strong",pct+"%"),el("span",job.status==="selesai"?"100% selesai":job.status==="gagal"?"Proses terhenti":"Pembaruan otomatis"));meter.append(line);c.append(meter);if(job.step)c.append(el("p",job.step,"job-step"));if(job.status==="gagal")c.append(el("p",job.error||"Render gagal.","error"));if(job.status==="selesai"&&job.output){const a=el("a","Buka di Google Drive");a.href="https://drive.google.com/file/d/"+encodeURIComponent(job.output)+"/view";a.target="_blank";a.rel="noopener";c.append(a);}if(job.name){const a=el("a",job.name);a.href=job.view||job.download||"#";a.target="_blank";c.append(a);}return c;}
 function fill(id,jobs,empty){$(id).replaceChildren(...(jobs.length?jobs.map(card):[el("p",empty,"muted")]));}
 function videoCard(video){
-  const c=el("article","","card video-ready-card");
+  const group=el("article","","video-group");
+  const c=el("div","","card video-ready-card");
   const filename=video.name||"Video tanpa nama";
-  const match=filename.match(/\s-\s(\d+)\sjam\s-\s[^/]+\.mp4$/i);
+  const match=filename.match(/\\s-\\s(\\d+)\\sjam\\s-\\s[^/]+\\.mp4$/i);
   const hours=match?match[1]:"";
-  const fallbackTitle=filename.replace(/\s-\s\d+\sjam\s-\s[^/]+\.mp4$/i,"").replace(/\.mp4$/i,"");
+  const fallbackTitle=filename.replace(/\\s-\\s\\d+\\sjam\\s-\\s[^/]+\\.mp4$/i,"").replace(/\\.mp4$/i,"");
   const settings=video.youtube||{};
   const heading=el("h2",settings.title||fallbackTitle,"video-ready-title");
   c.append(heading);
@@ -24,7 +25,7 @@ function videoCard(video){
   player.allow="autoplay";
   player.allowFullscreen=true;
   c.append(player);
-  const meta=el("p","Video selesai · "+(hours?hours+" jam · ":"")+((video.created&& !Number.isNaN(new Date(video.created).getTime()))?new Date(video.created).toLocaleString("id-ID"):"Tanggal tidak tersedia"),"muted");
+  const meta=el("p","Video panjang · "+(hours?hours+" jam · ":"")+((video.created&& !Number.isNaN(new Date(video.created).getTime()))?new Date(video.created).toLocaleString("id-ID"):"Tanggal tidak tersedia"),"muted");
   c.append(meta);
   const form=el("form","","youtube-prep-form");
   form.addEventListener("submit",async e=>{
@@ -46,16 +47,42 @@ function videoCard(video){
   const thumb=el("input");thumb.type="file";thumb.name="thumbnail";thumb.accept="image/jpeg,image/png,image/webp";thumbLabel.append(thumb);form.append(thumbLabel);
   if(settings.thumbnail){const preview=el("img","","thumbnail-preview");preview.src="https://drive.google.com/thumbnail?id="+encodeURIComponent(settings.thumbnail)+"&sz=w1200";preview.alt="Thumbnail YouTube tersimpan";form.append(preview);}
   const scheduleLabel=el("label","Tanggal dan jam tayang (WIB)");
-  const schedule=el("input");schedule.type="datetime-local";schedule.name="scheduled_at";schedule.value=settings.scheduled_at||"";scheduleLabel.append(schedule);form.append(scheduleLabel);
+  const schedule=el("input");schedule.type="datetime-local";schedule.name="scheduled_at";schedule.value=settings.scheduled_at||"";scheduleLabel.append(schedule);form.append(schedule);
   const note=el("p","Pengaturan ini hanya disimpan di studio. Belum ada upload atau penjadwalan ke YouTube.","muted");
   form.append(note);
   const actions=el("div","","video-prep-actions");
   const save=el("button","Simpan pengaturan","primary");save.type="submit";actions.append(save);
   const status=el("span","Belum disimpan","save-status");actions.append(status);form.append(actions);
   c.append(form);
-  const drive=el("a","Buka file di Google Drive");drive.href=video.view||("https://drive.google.com/file/d/"+encodeURIComponent(video.id)+"/view");drive.target="_blank";drive.rel="noopener";c.append(drive);
+  const drive=el("a","Buka video panjang di Google Drive");drive.href=video.view||("https://drive.google.com/file/d/"+encodeURIComponent(video.id)+"/view");drive.target="_blank";drive.rel="noopener";c.append(drive);
   c.append(el("p",filename,"muted video-filename"));
-  return c;
+  group.append(c);
+
+  const panel=el("section","","shorts-panel");
+  panel.append(el("h2","2 Shorts otomatis","shorts-heading"));
+  const grid=el("div","","shorts-grid");
+  const shorts=Array.isArray(video.shorts)?video.shorts:[];
+  if(shorts.length){
+    shorts.forEach((short,index)=>{
+      const item=el("div","","short-card");
+      item.append(el("strong",short.title||("Short "+(index+1))));
+      const preview=el("iframe","","short-player");
+      preview.src="https://drive.google.com/file/d/"+encodeURIComponent(short.id)+"/preview";
+      preview.title="Preview "+(short.title||("Short "+(index+1)));
+      preview.allow="autoplay";preview.allowFullscreen=true;
+      item.append(preview);
+      const link=el("a","Buka di Google Drive");
+      link.href="https://drive.google.com/file/d/"+encodeURIComponent(short.id)+"/view";
+      link.target="_blank";link.rel="noopener";item.append(link);
+      item.append(el("p",short.name||"Video Shorts 9:16","muted short-filename"));
+      grid.append(item);
+    });
+  }else{
+    grid.append(el("p","Shorts belum tersedia untuk video lama. Video yang dirender berikutnya akan dibuatkan 2 Shorts otomatis.","muted"));
+  }
+  panel.append(grid);
+  group.append(panel);
+  return group;
 }
 function fillVideos(videos){$("videos").replaceChildren(...(videos.length?videos.map(videoCard):[el("p","Belum ada video jadi.","muted")]));}
 async function load(){const notice=$("notice"),detail=$("notice-detail");const results=await Promise.allSettled([apiFetch("/api/jobs"),apiFetch("/api/videos")]);const labels=["Daftar pekerjaan render (/api/jobs)","Daftar video Google Drive (/api/videos)"];const errors=[];results.forEach((r,i)=>{if(r.status==="rejected")errors.push(labels[i]+": "+r.reason.message);});if(errors.length){notice.hidden=false;notice.textContent="Gagal memuat data ("+errors.length+" sumber).";detail.hidden=false;detail.textContent=errors.join("\n\n--------------------\n\n");}else{notice.hidden=true;detail.hidden=true;const jobs=results[0].value.jobs||[],videos=results[1].value.videos||[];const count=s=>jobs.filter(j=>s.includes(j.status)).length;$("n-total").textContent=jobs.length;$("n-jalan").textContent=count(["antre","proses"]);$("n-selesai").textContent=count(["selesai"]);$("n-gagal").textContent=count(["gagal"]);fill("render-jobs",jobs,"Belum ada proses render.");fillVideos(videos);}}
