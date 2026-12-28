@@ -106,8 +106,14 @@ class Jobs:
         folder = self.dir(job["id"])
         os.makedirs(folder, exist_ok=True)
 
+        last_persist = {"at": 0.0, "pct": -1}
         def progress(pct, step):
-            job.update(progress=pct, step=step)
+            job.update(progress=max(0, min(99, int(pct))), step=step)
+            now = time.monotonic()
+            if (pct >= 100 or pct - last_persist["pct"] >= 2
+                    or now - last_persist["at"] >= 5):
+                self._save(job)
+                last_persist.update(at=now, pct=pct)
 
         job["status"] = "proses"
         self._save(job)
@@ -115,13 +121,13 @@ class Jobs:
         for name in names:
             local = os.path.join(folder, name)
             if name not in job["drive"]:
-                progress(1, "Menyimpan media ke Google Drive")
+                progress(1, "Mengunggah file musik dan video latar ke Google Drive")
                 job["drive"][name] = self.storage.upload(
                     local, ["Media", job["id"]], name, MIME[os.path.splitext(name)[1]])
             elif not os.path.exists(local):
-                progress(1, "Mengambil media dari Google Drive")
+                progress(2, "Mengunduh kembali file musik dan video latar dari Google Drive")
                 self.storage.download(job["drive"][name], local)
-        self._save(job)
+        progress(4, "File media siap. Memeriksa ruang penyimpanan server")
 
         seconds = job["hours"] * HOUR
         need = render.estimate_bytes(seconds) + 600 * 1024 * 1024
