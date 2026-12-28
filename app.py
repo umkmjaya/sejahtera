@@ -43,13 +43,52 @@ def create_app():
     if jobs:
         jobs.restore()
     failures = []
+    allowed_origin = os.getenv("DASHBOARD_ORIGIN", "https://kbzen.pages.dev").rstrip("/")
+    supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
+    supabase_key = os.getenv("SUPABASE_SECRET_KEY", "").strip()
+
+    @app.before_request
+    def cors_preflight():
+        if request.method == "OPTIONS" and request.path.startswith("/api/"):
+            return ("", 204)
+
+    @app.after_request
+    def add_cors_headers(response):
+        origin = request.headers.get("Origin", "").rstrip("/")
+        if origin == allowed_origin:
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Vary"] = "Origin"
+            response.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, apikey"
+            response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        return response
+
+    def valid_supabase_admin():
+        auth_header = request.headers.get("Authorization", "")
+        if not auth_header.startswith("Bearer ") or not supabase_url or not supabase_key:
+            return False
+        token = auth_header[7:].strip()
+        try:
+            u = requests.get(supabase_url + "/auth/v1/user", timeout=10,
+                headers={"apikey": supabase_key, "Authorization": "Bearer " + token})
+            if u.status_code != 200:
+                return False
+            user_id = u.json().get("id")
+            if not user_id:
+                return False
+            q = requests.get(supabase_url + "/rest/v1/app_admins", timeout=10,
+                params={"select": "user_id", "user_id": "eq." + user_id, "limit": "1"},
+                headers={"apikey": supabase_key, "Authorization": "Bearer " + supabase_key})
+            return q.status_code == 200 and bool(q.json())
+        except requests.RequestException:
+            app.logger.exception("Validasi token Supabase gagal")
+            return False
 
     def login_required(fn):
         @wraps(fn)
         def wrapper(*a, **kw):
-            if not session.get("ok"):
+            if not session.get("ok") and not valid_supabase_admin():
                 if request.path.startswith("/api/"):
-                    return jsonify(error="Sesi habis, silakan login lagi."), 401
+                    return jsonify(error="Sesi Supabase tidak valid atau akun belum terdaftar sebagai admin."), 401
                 return redirect(url_for("login"))
             return fn(*a, **kw)
         return wrapper
@@ -141,7 +180,7 @@ def create_app():
     def list_jobs():
         if not jobs:
             return jsonify(jobs=[])
-        keys = ("id", "title", "hours", "status", "progress", "step", "error")
+        keys = ("id", "title", "hours", "status", "progress", "step", "error", "output", "created")
         items = sorted(list(jobs.jobs.values()), key=lambda j: j["created"], reverse=True)
         return jsonify(jobs=[{k: j[k] for k in keys} for j in items[:30]])
 
