@@ -182,7 +182,22 @@ if(playlistForm)playlistForm.addEventListener("submit",async e=>{
   catch(err){error.textContent=err.message;}
   finally{button.disabled=false;}
 });
-function route(){const page=["buat","jadi","playlist"].includes(location.hash.slice(1))?location.hash.slice(1):"ringkasan";document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==page);document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.hash==="#"+page));if(page==="playlist"&&session)loadPlaylists();}
+
+async function loadYoutubeConnection(){
+  const status=$("youtube-connection-status"),error=$("youtube-connect-error"),button=$("youtube-connect");
+  if(!status)return;
+  status.textContent="Memeriksa koneksi YouTube…";error.textContent="";
+  try{const data=await apiFetch("/api/youtube/connection");status.textContent=data.connected?"Kredensial YouTube sudah terpasang di Railway.":"Belum terhubung. Tambahkan OAuth Client YouTube terpisah di Railway.";button.textContent=data.connected?"Hubungkan ulang YouTube":"Hubungkan YouTube";}
+  catch(err){status.textContent="Status koneksi belum dapat diperiksa.";error.textContent=err.message;}
+}
+const youtubeConnectButton=$("youtube-connect");
+if(youtubeConnectButton)youtubeConnectButton.addEventListener("click",async()=>{
+  const error=$("youtube-connect-error");error.textContent="";youtubeConnectButton.disabled=true;
+  try{const data=await apiFetch("/api/youtube/connect",{method:"POST"});window.location.href=data.url;}
+  catch(err){error.textContent=err.message;youtubeConnectButton.disabled=false;}
+});
+
+function route(){const page=["buat","jadi","playlist","koneksi"].includes(location.hash.slice(1))?location.hash.slice(1):"ringkasan";document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==page);document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.hash==="#"+page));if(page==="playlist"&&session)loadPlaylists();if(page==="koneksi"&&session)loadYoutubeConnection();}
 for(let i=1;i<=6;i++){const label=el("label","Lagu "+i+" ","slot"),input=el("input");input.type="file";input.accept=".mp3,.wav,.m4a,.aac,.flac,.ogg";input.name="song"+i;label.append(input);$("slots").append(label);}
 const videoInput=$("background-video");for(let i=1;i<=6;i++)$("hours").append(new Option(i+" jam",i));
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-error").textContent="";try{await auth("password",Object.fromEntries(new FormData(e.target)));e.target.reset();show(true);}catch(err){$("login-error").textContent=err.message;}});
