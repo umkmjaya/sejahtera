@@ -244,6 +244,7 @@ def create_app():
             "description": request.form.get("description", "")[:5000],
             "tags": request.form.get("tags", "")[:2000],
             "scheduled_at": request.form.get("scheduled_at", "")[:40],
+            "privacy": request.form.get("privacy", "private"),
         })
         thumbnail = request.files.get("thumbnail")
         if thumbnail and thumbnail.filename:
