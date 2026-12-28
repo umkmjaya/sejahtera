@@ -216,10 +216,56 @@ def create_app():
         if not store:
             return jsonify(videos=[])
         try:
-            return jsonify(videos=store.list(["Video Jadi"]))
+            videos = store.list(["Video Jadi"])
+            by_output = {j.get("output"): j for j in jobs.jobs.values()} if jobs else {}
+            for video in videos:
+                job = by_output.get(video["id"])
+                video["youtube"] = (job or {}).get("youtube", {})
+            return jsonify(videos=videos)
         except Exception as e:
             logging.exception("Gagal membaca Drive")
             return jsonify(error=str(e)[:300]), 502
+
+    @app.post("/api/videos/settings")
+    @login_required
+    def save_video_settings():
+        if not store or not jobs:
+            return jsonify(error="Penyimpanan video belum tersedia."), 503
+        file_id = request.form.get("id", "").strip()
+        job = next((item for item in jobs.jobs.values()
+                    if item.get("output") == file_id), None)
+        if not file_id or not job:
+            return jsonify(error="Data render untuk video ini tidak ditemukan."), 404
+
+        youtube = job.get("youtube", {})
+        youtube.update({
+            "title": request.form.get("title", "")[:100],
+            "description": request.form.get("description", "")[:5000],
+            "tags": request.form.get("tags", "")[:2000],
+            "scheduled_at": request.form.get("scheduled_at", "")[:40],
+        })
+        thumbnail = request.files.get("thumbnail")
+        if thumbnail and thumbnail.filename:
+            ext = os.path.splitext(thumbnail.filename)[1].lower()
+            if ext not in {".jpg", ".jpeg", ".png", ".webp"}:
+                return jsonify(error="Thumbnail harus JPG, PNG, atau WEBP."), 400
+            temp_dir = os.getenv("WORK_DIR", "/tmp/studio")
+            os.makedirs(temp_dir, exist_ok=True)
+            temp_path = os.path.join(temp_dir, "thumbnail-" + job["id"] + ext)
+            try:
+                thumbnail.save(temp_path)
+                if os.path.getsize(temp_path) > 10 * 1024 * 1024:
+                    return jsonify(error="Ukuran thumbnail maksimal 10 MB."), 400
+                mime = {".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                        ".png": "image/png", ".webp": "image/webp"}[ext]
+                youtube["thumbnail"] = store.upload(
+                    temp_path, ["Thumbnail"], job["id"] + ext, mime)
+            finally:
+                if os.path.exists(temp_path):
+                    os.remove(temp_path)
+        job["youtube"] = youtube
+        jobs._save(job)
+        return jsonify(ok=True, youtube=youtube)
 
     @app.post("/api/videos/delete")
     @login_required
