@@ -231,6 +231,8 @@ def create_app():
         try:
             videos = store.list(["Video Jadi"])
             by_output = {j.get("output"): j for j in jobs.jobs.values()} if jobs else {}
+            videos = [video for video in videos
+                      if not (by_output.get(video["id"]) or {}).get("video_deleted")]
             for video in videos:
                 job = by_output.get(video["id"])
                 meta = (job or {}).get("youtube", {})
@@ -305,14 +307,59 @@ def create_app():
             jobs._save(job)
         return jsonify(ok=True, youtube=youtube)
 
+    @app.get("/api/archive")
+    @login_required
+    def archive_items():
+        audio, backgrounds, history = [], [], []
+        if jobs:
+            for job in sorted(jobs.jobs.values(), key=lambda item: item.get("created", 0), reverse=True):
+                for name, file_id in (job.get("drive") or {}).items():
+                    ext = os.path.splitext(name)[1].lower()
+                    item = {"id": file_id, "name": name, "job_id": job.get("id"),
+                            "title": job.get("title", ""), "created": job.get("created", 0),
+                            "view": "https://drive.google.com/file/d/" + file_id + "/view",
+                            "download": "https://drive.google.com/uc?export=download&id=" + file_id}
+                    if ext in AUDIO_EXT:
+                        audio.append(item)
+                    elif ext in VIDEO_EXT:
+                        backgrounds.append(item)
+                yt = job.get("youtube", {})
+                if yt.get("video_id") or yt.get("status") in ("uploaded", "failed", "uploading"):
+                    history.append({
+                        "title": yt.get("title") or job.get("title", "Video"),
+                        "video_id": yt.get("video_id", ""),
+                        "url": yt.get("url") or ("https://www.youtube.com/watch?v=" + yt["video_id"] if yt.get("video_id") else ""),
+                        "status": yt.get("status", ""),
+                        "step": yt.get("step", ""),
+                        "error": yt.get("error", ""),
+                        "uploaded_at": yt.get("uploaded_at", 0),
+                        "created": job.get("created", 0)
+                    })
+        return jsonify(audio=audio, backgrounds=backgrounds, history=history)
+
     @app.post("/api/videos/delete")
     @login_required
     def delete_video():
         file_id = (request.get_json(silent=True) or {}).get("id")
         if not store or file_id not in {v["id"] for v in store.list(["Video Jadi"])}:
             abort(404)
-        store.trash(file_id)
-        return jsonify(ok=True)
+        job = next((item for item in jobs.jobs.values()
+                    if item.get("output") == file_id), None) if jobs else None
+        if not job:
+            return jsonify(error="Data video tidak ditemukan."), 404
+        if job.get("status") != "selesai":
+            return jsonify(error="Video yang masih diproses tidak dapat dihapus."), 409
+        try:
+            store.trash(file_id)
+            for short in job.get("shorts", []):
+                if short.get("id"):
+                    store.trash(short["id"])
+            job["video_deleted"] = True
+            persist_video_job(job)
+            return jsonify(ok=True, message="File video jadi dan Shorts dihapus. File musik serta video latar di Arsip tetap aman.")
+        except Exception as exc:
+            app.logger.exception("Gagal menghapus hasil video %s", file_id)
+            return jsonify(error=str(exc)[:400]), 502
 
     @app.get("/local/<path:name>")
     @login_required
