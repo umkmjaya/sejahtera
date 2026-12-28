@@ -46,16 +46,16 @@
 
     <section id="buat" hidden>
       <p class="eyebrow">CREATE YOUR NEXT SOUNDscape</p><h1>Buat Pengalaman Menenangkan</h1><p class="page-lead">Gabungkan musik dan suasana visual menjadi video panjang untuk menemani waktu istirahat, tidur, meditasi, dan fokus.</p>
-      <p class="notice">Tampilan saja. Upload dan render aktif setelah server Railway dipasang.</p>
-      <form class="card" onsubmit="return false">
-        <label>Judul video <input type="text" maxlength="80" placeholder="Instrumen Santai"></label>
+      <p id="upload-status" class="notice" role="status">Pilih minimal satu file musik dan satu video latar.</p>
+      <form id="create-form" class="card">
+        <label>Judul video <input id="title" type="text" maxlength="80" placeholder="Rainy Night Piano – Deep Sleep & Relaxation"></label>
         <h2>Audio musik <small>unggah 1–6 file MP3, diputar berurutan lalu diulang</small></h2>
         <div id="slots"></div>
         <h2>Video latar <small>1 video, 7–15 detik</small></h2>
-        <input type="file" accept=".mp4,.mov,.webm">
+        <input id="background-video" type="file" accept=".mp4,.mov,.webm" required>
         <h2>Durasi video</h2>
-        <select></select>
-        <button class="primary" disabled>Render video</button>
+        <select id="hours" required></select>
+        <button id="render-button" class="primary" type="submit">Upload & Render video</button>
       </form>
     </section>
 
