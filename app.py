@@ -374,7 +374,7 @@ def create_app():
             meta = job.get("youtube", {})
             title = (meta.get("title") or job.get("title") or "Serenity Zen Studio")[:100]
             description = (meta.get("description") or "")[:5000]
-            tags = [t.strip() for t in re.split(r"[,\\n]", meta.get("tags", "")) if t.strip()][:500]
+            tags = [t.strip() for t in re.split(r"[,\n]", meta.get("tags", "")) if t.strip()][:500]
             privacy = meta.get("privacy", "private")
             if privacy not in {"public", "unlisted", "private"}:
                 privacy = "private"
