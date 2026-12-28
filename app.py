@@ -298,7 +298,7 @@ def create_app():
         return redirect("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
             "client_id": cid, "redirect_uri": url_for("google_callback", _external=True),
             "response_type": "code", "access_type": "offline", "prompt": "consent",
-            "scope": "https://www.googleapis.com/auth/drive.file",
+            "scope": "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/youtube",
             "state": session["state"]}))
 
     @app.get("/oauth/callback")
@@ -316,6 +316,56 @@ def create_app():
             return "Gagal mengambil token. Ulangi dari /setup/google.", 400
         return render_template("token.html", token=token)
 
+    def youtube_request(method, endpoint, **kwargs):
+        refresh = os.getenv('GOOGLE_REFRESH_TOKEN', '').strip()
+        cid = os.getenv('GOOGLE_CLIENT_ID', '').strip()
+        secret = os.getenv('GOOGLE_CLIENT_SECRET', '').strip()
+        if not all((refresh, cid, secret)): return None, ('Koneksi Google belum lengkap.', 503)
+        token_response = requests.post(storage_mod.TOKEN_URL, timeout=30, data={'client_id': cid, 'client_secret': secret, 'refresh_token': refresh, 'grant_type': 'refresh_token'})
+        if token_response.status_code != 200: return None, ('Token Google gagal diperbarui. Hubungkan ulang Google dengan izin YouTube.', 401)
+        token = token_response.json().get('access_token')
+        response = requests.request(method, 'https://www.googleapis.com/youtube/v3/' + endpoint, timeout=45, headers={'Authorization': 'Bearer ' + token}, **kwargs)
+        if response.status_code >= 400:
+            try: message = response.json().get('error', {}).get('message', response.text)
+            except ValueError: message = response.text
+            return None, (str(message)[:400], response.status_code)
+        return response.json() if response.content else {}, None
+
+    @app.get('/playlist')
+    @login_required
+    def playlist_page():
+        return render_template('playlists.html', page='playlist', ready=bool(store))
+
+    @app.get('/api/youtube/playlists')
+    @login_required
+    def youtube_playlists():
+        data, error = youtube_request('GET', 'playlists', params={'part': 'snippet,contentDetails,status', 'mine': 'true', 'maxResults': 50})
+        if error: return jsonify(error=error[0]), error[1]
+        return jsonify(playlists=[{'id': p['id'], 'title': p.get('snippet', {}).get('title', ''), 'description': p.get('snippet', {}).get('description', ''), 'privacy': p.get('status', {}).get('privacyStatus', 'private'), 'count': p.get('contentDetails', {}).get('itemCount', 0), 'url': 'https://www.youtube.com/playlist?list=' + p['id']} for p in data.get('items', [])])
+
+    @app.post('/api/youtube/playlists')
+    @login_required
+    def youtube_create_playlist():
+        body = request.get_json(silent=True) or {}
+        title = str(body.get('title', '')).strip()[:150]
+        description = str(body.get('description', '')).strip()[:5000]
+        privacy = body.get('privacy', 'public')
+        if not title: return jsonify(error='Nama playlist wajib diisi.'), 400
+        if privacy not in {'public', 'unlisted', 'private'}: return jsonify(error='Pilihan privasi tidak valid.'), 400
+        data, error = youtube_request('POST', 'playlists', params={'part': 'snippet,status'}, json={'snippet': {'title': title, 'description': description}, 'status': {'privacyStatus': privacy}})
+        if error: return jsonify(error=error[0]), error[1]
+        return jsonify(ok=True, id=data.get('id'), url='https://www.youtube.com/playlist?list=' + data.get('id', '')), 201
+
+    @app.post('/api/youtube/playlist-items')
+    @login_required
+    def youtube_add_playlist_item():
+        body = request.get_json(silent=True) or {}
+        playlist_id = str(body.get('playlist_id', '')).strip()
+        video_id = str(body.get('video_id', '')).strip()
+        if not playlist_id or not re.fullmatch(r'[A-Za-z0-9_-]{11}', video_id): return jsonify(error='Playlist atau ID video YouTube tidak valid.'), 400
+        data, error = youtube_request('POST', 'playlistItems', params={'part': 'snippet'}, json={'snippet': {'playlistId': playlist_id, 'resourceId': {'kind': 'youtube#video', 'videoId': video_id}}})
+        if error: return jsonify(error=error[0]), error[1]
+        return jsonify(ok=True, id=data.get('id'))
     @app.errorhandler(413)
     def too_large(_):
         return jsonify(error="Total ukuran upload terlalu besar."), 413
