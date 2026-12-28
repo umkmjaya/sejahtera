@@ -59,7 +59,7 @@ def create_app():
         preview_label = preview_host.removesuffix(".kbzen.pages.dev")
         preview_origin = (origin.startswith("https://") and preview_host.endswith(".kbzen.pages.dev")
                           and bool(preview_label) and "." not in preview_label)
-        if origin == allowed_origin or preview_origin:
+        if origin in {"https://kbzen.pages.dev", allowed_origin} or preview_origin:
             response.headers["Access-Control-Allow-Origin"] = origin
             response.headers["Vary"] = "Origin"
             response.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, apikey"
