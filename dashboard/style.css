@@ -409,3 +409,14 @@ input[type=file]::file-selector-button{background:#2a3d50;color:#e9e2d2}
   .shorts-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .short-card{padding:8px}
 }
+
+
+/* Automatic YouTube metadata action */
+.youtube-prep-form .secondary{
+  display:inline-flex;justify-content:center;align-items:center;width:100%;
+  min-height:46px;margin:8px 0 12px;padding:11px 16px;
+  border:1px solid rgba(215,197,155,.35);border-radius:11px;
+  background:rgba(215,197,155,.09);color:#eadbb9;font-weight:750;cursor:pointer
+}
+.youtube-prep-form .secondary:hover{background:rgba(215,197,155,.16)}
+.youtube-prep-form .secondary:disabled{opacity:.5;cursor:not-allowed}
