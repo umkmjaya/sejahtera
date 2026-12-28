@@ -135,6 +135,14 @@ function videoCard(video){
       finally{thumbButton.disabled=false;}
     });actions.append(thumbButton);
   }
+  const deleteButton=el("button","Hapus video jadi","danger");deleteButton.type="button";
+  deleteButton.addEventListener("click",async()=>{
+    if(!window.confirm("Hapus file video jadi dan 2 Shorts dari Google Drive? File musik dan video latar di Arsip tidak akan dihapus. Video yang sudah diunggah ke YouTube tetap ada di channel."))return;
+    deleteButton.disabled=true;note.textContent="Menghapus file video jadi…";
+    try{const result=await apiFetch("/api/videos/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:video.id})});note.textContent=result.message||"File video dihapus.";lastVideosSignature=null;await load();}
+    catch(err){note.textContent="Gagal menghapus: "+err.message;deleteButton.disabled=false;}
+  });
+  actions.append(deleteButton);
   const status=el("span","Belum disimpan","save-status");actions.append(status);form.append(actions);
   c.append(form);
   const drive=el("a","Buka video panjang di Google Drive");drive.href=video.view||("https://drive.google.com/file/d/"+encodeURIComponent(video.id)+"/view");drive.target="_blank";drive.rel="noopener";c.append(drive);
@@ -170,6 +178,37 @@ function videoCard(video){
 let lastVideosSignature=null;
 function fillVideos(videos,force=false){const signature=JSON.stringify(videos);if(!force&&signature===lastVideosSignature)return;lastVideosSignature=signature;$("videos").replaceChildren(...(videos.length?videos.map(videoCard):[el("p","Belum ada video jadi.","muted")]));}
 async function load(){const notice=$("notice"),detail=$("notice-detail");const results=await Promise.allSettled([apiFetch("/api/jobs"),apiFetch("/api/videos")]);const labels=["Daftar pekerjaan render (/api/jobs)","Daftar video Google Drive (/api/videos)"];const errors=[];results.forEach((r,i)=>{if(r.status==="rejected")errors.push(labels[i]+": "+r.reason.message);});if(errors.length){notice.hidden=false;notice.textContent="Gagal memuat data ("+errors.length+" sumber).";detail.hidden=false;detail.textContent=errors.join("\n\n--------------------\n\n");}else{notice.hidden=true;detail.hidden=true;const jobs=results[0].value.jobs||[],videos=results[1].value.videos||[];const count=s=>jobs.filter(j=>s.includes(j.status)).length;$("n-total").textContent=jobs.length;$("n-jalan").textContent=count(["antre","proses"]);$("n-selesai").textContent=count(["selesai"]);$("n-gagal").textContent=count(["gagal"]);fill("render-jobs",jobs,"Belum ada proses render.");fillVideos(videos);}}
+async function loadArchive(tab="audio"){
+  const root=$("archive-content");
+  if(!root)return;
+  root.replaceChildren(el("p","Memuat arsip…","muted"));
+  try{
+    const data=await apiFetch("/api/archive");
+    const items=tab==="audio"?(data.audio||[]):tab==="backgrounds"?(data.backgrounds||[]):(data.history||[]);
+    if(!items.length){root.replaceChildren(el("p",tab==="audio"?"Belum ada file musik diarsip.":tab==="backgrounds"?"Belum ada video latar diarsip.":"Belum ada riwayat upload YouTube.","muted"));return;}
+    root.replaceChildren(...items.map(item=>{
+      const c=el("article","","card archive-item");
+      const dateValue=tab==="history"?(item.uploaded_at||item.created):(item.created);
+      const date=dateValue?new Date(dateValue*1000).toLocaleString("id-ID"):"Tanggal tidak tersedia";
+      c.append(el("strong",item.title||item.name||"Video"),el("p",date,"muted"));
+      if(tab==="history"){
+        const state=item.status==="uploaded"?"Berhasil diunggah":item.status==="failed"?"Upload gagal":item.status==="uploading"?"Sedang upload":"Riwayat";
+        c.append(el("p",state,"muted"));
+        if(item.error)c.append(el("p",item.error,"error"));
+        if(item.url){const a=el("a","Buka di YouTube");a.href=item.url;a.target="_blank";a.rel="noopener";c.append(a);}
+      }else{
+        c.append(el("p",item.name,"muted"));
+        const a=el("a","Buka file di Google Drive");a.href=item.view;a.target="_blank";a.rel="noopener";c.append(a);
+        const download=el("a","Unduh");download.href=item.download;download.target="_blank";download.rel="noopener";download.style.marginLeft="18px";c.append(download);
+      }
+      return c;
+    }));
+  }catch(err){root.replaceChildren(el("p",err.message,"error"));}
+}
+document.querySelectorAll("[data-archive-tab]").forEach(button=>button.addEventListener("click",()=>{
+  document.querySelectorAll("[data-archive-tab]").forEach(b=>b.classList.toggle("on",b===button));
+  loadArchive(button.dataset.archiveTab);
+}));
 async function loadPlaylists(){
   const root=$("playlist-list");
   if(!root)return;
@@ -244,7 +283,7 @@ if(youtubeConnectButton)youtubeConnectButton.addEventListener("click",async()=>{
   catch(err){error.textContent=err.message;youtubeConnectButton.disabled=false;}
 });
 
-function route(){const page=["buat","jadi","playlist","koneksi"].includes(location.hash.slice(1))?location.hash.slice(1):"ringkasan";document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==page);document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.hash==="#"+page));if(page==="playlist"&&session)loadPlaylists();if(page==="koneksi"&&session)loadYoutubeConnection();}
+function route(){const page=["buat","jadi","arsip","playlist","koneksi"].includes(location.hash.slice(1))?location.hash.slice(1):"ringkasan";document.querySelectorAll("section").forEach(s=>s.hidden=s.id!==page);document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.hash==="#"+page));if(page==="arsip"&&session)loadArchive(document.querySelector("[data-archive-tab].on")?.dataset.archiveTab||"audio");if(page==="playlist"&&session)loadPlaylists();if(page==="koneksi"&&session)loadYoutubeConnection();}
 for(let i=1;i<=6;i++){const label=el("label","Lagu "+i+" ","slot"),input=el("input");input.type="file";input.accept=".mp3,.wav,.m4a,.aac,.flac,.ogg";input.name="song"+i;label.append(input);$("slots").append(label);}
 const videoInput=$("background-video");for(let i=1;i<=6;i++)$("hours").append(new Option(i+" jam",i));
 $("login-form").addEventListener("submit",async e=>{e.preventDefault();$("login-error").textContent="";try{await auth("password",Object.fromEntries(new FormData(e.target)));e.target.reset();show(true);}catch(err){$("login-error").textContent=err.message;}});
