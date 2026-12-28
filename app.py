@@ -49,21 +49,43 @@ def create_app():
 
     @app.before_request
     def cors_preflight():
+        # Tangani preflight secara eksplisit sebelum autentikasi route.
         if request.method == "OPTIONS" and request.path.startswith("/api/"):
-            return ("", 204)
+            return app.make_response(("", 204))
 
     @app.after_request
     def add_cors_headers(response):
         origin = request.headers.get("Origin", "").rstrip("/")
         preview_host = origin.removeprefix("https://")
         preview_label = preview_host.removesuffix(".kbzen.pages.dev")
-        preview_origin = (origin.startswith("https://") and preview_host.endswith(".kbzen.pages.dev")
-                          and bool(preview_label) and "." not in preview_label)
-        if origin in {"https://kbzen.pages.dev", allowed_origin} or preview_origin:
+        preview_origin = (
+            origin.startswith("https://")
+            and preview_host.endswith(".kbzen.pages.dev")
+            and bool(preview_label)
+            and "." not in preview_label
+        )
+        allowed = origin in {"https://kbzen.pages.dev", allowed_origin} or preview_origin
+
+        if allowed and request.path.startswith("/api/"):
             response.headers["Access-Control-Allow-Origin"] = origin
             response.headers["Vary"] = "Origin"
-            response.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, apikey"
             response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+            # Echo header yang diminta browser agar preflight tidak gagal
+            # karena variasi kapitalisasi/nama header.
+            requested_headers = request.headers.get("Access-Control-Request-Headers", "")
+            response.headers["Access-Control-Allow-Headers"] = (
+                requested_headers or "Authorization, Content-Type, apikey, X-Client-Info"
+            )
+            response.headers["Access-Control-Max-Age"] = "600"
+
+        if request.method == "OPTIONS" and request.path.startswith("/api/"):
+            app.logger.info(
+                "CORS preflight origin=%s requested_headers=%s allow_origin=%s status=%s",
+                origin,
+                request.headers.get("Access-Control-Request-Headers", ""),
+                response.headers.get("Access-Control-Allow-Origin", ""),
+                response.status_code,
+            )
         return response
 
     def valid_supabase_admin():
