@@ -375,3 +375,37 @@ input[type=file]::file-selector-button{background:#2a3d50;color:#e9e2d2}
 @media(max-width:650px){
   #videos{grid-template-columns:minmax(0,1fr)}
 }
+
+
+/* Pair each long video with its two generated vertical Shorts. */
+#videos{display:block}
+.video-group{
+  display:grid;
+  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
+  gap:16px;
+  align-items:start;
+  margin:18px 0 26px;
+}
+.video-group>.video-ready-card{min-width:0;margin:0;padding:16px}
+.shorts-panel{min-width:0;padding:4px 0}
+.shorts-heading{margin:4px 0 12px;font-size:17px}
+.shorts-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.short-card{
+  min-width:0;padding:12px;border:1px solid rgba(174,193,207,.16);
+  border-radius:13px;background:rgba(10,20,33,.52);
+}
+.short-card strong{display:block;margin-bottom:9px;font-size:13px}
+.short-player{
+  display:block;width:100%;aspect-ratio:9/16;height:auto;
+  border:0;border-radius:9px;background:#05080d;
+}
+.short-card>a{display:inline-block;margin-top:8px;font-size:12px}
+.short-filename{font-size:10px;overflow-wrap:anywhere}
+@media(max-width:850px){
+  .video-group{grid-template-columns:minmax(0,1fr)}
+  .shorts-panel{padding:0}
+}
+@media(max-width:500px){
+  .shorts-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .short-card{padding:8px}
+}
