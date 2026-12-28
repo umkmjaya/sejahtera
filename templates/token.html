@@ -5,11 +5,19 @@
     <h1>YouTube sudah terhubung</h1>
     <p>Google tidak menerbitkan refresh token baru pada otorisasi ulang ini. Token YouTube yang sudah tersimpan di Railway tetap digunakan.</p>
     <p><strong>Jangan ubah atau mengganti YOUTUBE_REFRESH_TOKEN di Railway.</strong></p>
+    <p>Anda akan diarahkan kembali ke Serenity Zen Studio dalam beberapa detik.</p>
+    <p><a href="https://kbzen.pages.dev/">Kembali ke Serenity Zen Studio sekarang</a></p>
+    <script>
+      window.setTimeout(function () {
+        window.location.replace("https://kbzen.pages.dev/");
+      }, 3500);
+    </script>
   {% else %}
     <h1>Refresh token {{ provider or 'Google' }}</h1>
     <p>Salin token ini ke variabel <code>{{ env_name or 'GOOGLE_REFRESH_TOKEN' }}</code> di Railway. Simpan sebagai rahasia dan jangan bagikan kepada siapa pun.</p>
     <textarea rows="4" readonly onclick="this.select()">{{ token }}</textarea>
     <p>Jangan tempelkan token ke chat. Simpan hanya di Railway sebagai rahasia.</p>
+    <p><a href="https://kbzen.pages.dev/">Kembali ke Serenity Zen Studio</a></p>
   {% endif %}
 </div>
 {% endblock %}
