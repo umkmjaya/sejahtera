@@ -26,6 +26,7 @@
       <a href="#ringkasan">Ringkasan</a>
       <a href="#buat">Buat Lagu</a>
       <a href="#jadi">Video Jadi</a>
+      <a href="#playlist">Playlist YouTube</a>
     </nav>
     <button id="logout" class="link">Keluar</button>
   </header>
@@ -63,6 +64,19 @@
     <section id="jadi" hidden>
       <p class="eyebrow">YOUR COMPLETED EXPERIENCES</p><h1>Video Jadi</h1><p class="page-lead">Kumpulan video relaksasi yang siap ditinjau sebelum diunggah ke channel.</p>
       <div id="videos"></div>
+    </section>
+    <section id="playlist" hidden>
+      <p class="eyebrow">YOUTUBE CHANNEL</p><h1>Playlist YouTube</h1>
+      <p class="page-lead">Buat playlist di channel dan masukkan video yang sudah diunggah ke YouTube.</p>
+      <form id="playlist-form" class="card">
+        <label>Nama playlist <input name="title" maxlength="150" required placeholder="Deep Sleep Piano Music"></label>
+        <label>Deskripsi <textarea name="description" rows="3" maxlength="5000" placeholder="Deskripsi playlist (opsional)"></textarea></label>
+        <label>Visibilitas <select name="privacy"><option value="public">Publik</option><option value="unlisted">Tidak publik</option><option value="private">Pribadi</option></select></label>
+        <p id="playlist-error" class="error" role="alert"></p>
+        <button class="primary" type="submit">Buat Playlist</button>
+      </form>
+      <h2>Playlist channel</h2>
+      <div id="playlist-list"><p class="muted">Memuat playlist…</p></div>
     </section>
   </main>
 </div>
