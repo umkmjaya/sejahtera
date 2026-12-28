@@ -289,7 +289,9 @@ def create_app():
             abort(404)
         return send_from_directory(store.root, name)
 
-    # --- Sekali pakai: mengambil refresh token Google Drive ---
+    youtube_oauth_states = {}
+
+    # --- Google Drive OAuth: khusus penyimpanan Drive ---
     @app.get("/setup/google")
     @login_required
     def google_start():
@@ -300,7 +302,7 @@ def create_app():
         return redirect("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
             "client_id": cid, "redirect_uri": url_for("google_callback", _external=True),
             "response_type": "code", "access_type": "offline", "prompt": "consent",
-            "scope": "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/youtube",
+            "scope": "https://www.googleapis.com/auth/drive.file",
             "state": session["state"]}))
 
     @app.get("/oauth/callback")
@@ -318,10 +320,65 @@ def create_app():
             return "Gagal mengambil token. Ulangi dari /setup/google.", 400
         return render_template("token.html", token=token)
 
+
+    # YouTube OAuth is independent from Google Drive OAuth.
+    @app.post("/api/youtube/connect")
+    @login_required
+    def youtube_connect():
+        cid = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
+        secret = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
+        if not cid or not secret:
+            return jsonify(error="Isi YOUTUBE_CLIENT_ID dan YOUTUBE_CLIENT_SECRET di Railway terlebih dahulu."), 503
+        state = secrets.token_urlsafe(32)
+        youtube_oauth_states[state] = time.time() + 600
+        auth_url = "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
+            "client_id": cid,
+            "redirect_uri": url_for("youtube_oauth_callback", _external=True),
+            "response_type": "code",
+            "access_type": "offline",
+            "prompt": "consent",
+            "include_granted_scopes": "false",
+            "scope": "https://www.googleapis.com/auth/youtube",
+            "state": state
+        })
+        return jsonify(url=auth_url)
+
+    @app.get("/oauth/youtube/callback")
+    def youtube_oauth_callback():
+        state = request.args.get("state", "")
+        expiry = youtube_oauth_states.pop(state, None)
+        if not expiry or expiry < time.time():
+            return "Permintaan OAuth YouTube tidak valid atau kedaluwarsa. Ulangi Hubungkan YouTube dari dashboard.", 400
+        if request.args.get("error"):
+            return "Otorisasi YouTube dibatalkan: " + request.args.get("error", ""), 400
+        cid = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
+        secret = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
+        response = requests.post(storage_mod.TOKEN_URL, timeout=60, data={
+            "code": request.args.get("code", ""),
+            "grant_type": "authorization_code",
+            "client_id": cid,
+            "client_secret": secret,
+            "redirect_uri": url_for("youtube_oauth_callback", _external=True)
+        })
+        payload = response.json() if response.content else {}
+        token = payload.get("refresh_token")
+        if response.status_code != 200 or not token:
+            app.logger.error("YouTube OAuth token exchange failed: %s", response.text[:500])
+            return "Gagal mengambil refresh token YouTube. Pastikan redirect URI dan OAuth Client YouTube benar, lalu ulangi Hubungkan YouTube.", 400
+        return render_template("token.html", token=token,
+                               env_name="YOUTUBE_REFRESH_TOKEN", provider="YouTube")
+
+    @app.get("/api/youtube/connection")
+    @login_required
+    def youtube_connection():
+        configured = all(os.getenv(k, "").strip() for k in
+                         ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"))
+        return jsonify(connected=configured)
+
     def youtube_request(method, endpoint, **kwargs):
-        refresh = os.getenv('GOOGLE_REFRESH_TOKEN', '').strip()
-        cid = os.getenv('GOOGLE_CLIENT_ID', '').strip()
-        secret = os.getenv('GOOGLE_CLIENT_SECRET', '').strip()
+        refresh = os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip()
+        cid = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
+        secret = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
         if not all((refresh, cid, secret)): return None, ('Koneksi Google belum lengkap.', 503)
         token_response = requests.post(storage_mod.TOKEN_URL, timeout=30, data={'client_id': cid, 'client_secret': secret, 'refresh_token': refresh, 'grant_type': 'refresh_token'})
         if token_response.status_code != 200: return None, ('Token Google gagal diperbarui. Hubungkan ulang Google dengan izin YouTube.', 401)
@@ -364,9 +421,9 @@ def create_app():
             size = os.path.getsize(local)
             if not size:
                 raise RuntimeError("File video kosong.")
-            refresh = os.getenv("GOOGLE_REFRESH_TOKEN", "").strip()
-            cid = os.getenv("GOOGLE_CLIENT_ID", "").strip()
-            secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+            refresh = os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip()
+            cid = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
+            secret = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
             token_response = requests.post(storage_mod.TOKEN_URL, timeout=30, data={
                 "client_id": cid, "client_secret": secret,
                 "refresh_token": refresh, "grant_type": "refresh_token"})
