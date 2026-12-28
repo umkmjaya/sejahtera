@@ -27,6 +27,7 @@
       <a href="#buat">Buat Lagu</a>
       <a href="#jadi">Video Jadi</a>
       <a href="#playlist">Playlist YouTube</a>
+      <a href="#koneksi">Koneksi YouTube</a>
     </nav>
     <button id="logout" class="link">Keluar</button>
   </header>
@@ -64,6 +65,12 @@
     <section id="jadi" hidden>
       <p class="eyebrow">YOUR COMPLETED EXPERIENCES</p><h1>Video Jadi</h1><p class="page-lead">Kumpulan video relaksasi yang siap ditinjau sebelum diunggah ke channel.</p>
       <div id="videos"></div>
+    </section>
+    <section id="koneksi" hidden>
+      <p class="eyebrow">ACCOUNT CONNECTION</p><h1>Koneksi YouTube</h1>
+      <p class="page-lead">Koneksi channel YouTube terpisah dari Google Drive. Google Drive tetap digunakan untuk penyimpanan file video.</p>
+      <div class="card"><p id="youtube-connection-status" class="muted">Memeriksa koneksi YouTube…</p><button id="youtube-connect" class="primary" type="button">Hubungkan YouTube</button><p id="youtube-connect-error" class="error" role="alert"></p></div>
+      <p class="muted">OAuth Client YouTube dan token YOUTUBE_* disimpan terpisah di Railway.</p>
     </section>
     <section id="playlist" hidden>
       <p class="eyebrow">YOUTUBE CHANNEL</p><h1>Playlist YouTube</h1>
