@@ -477,8 +477,8 @@ def create_app():
                     sent = end + 1
                     job["youtube"].update(progress=min(99, int(sent * 100 / size)))
                     persist_video_job(job)
-            else:
-                raise RuntimeError("Upload YouTube belum mengembalikan hasil akhir.")
+                else:
+                    raise RuntimeError("Upload YouTube belum mengembalikan hasil akhir.")
             video_id = uploaded.get("id")
             if not video_id:
                 raise RuntimeError("YouTube tidak mengembalikan ID video.")
