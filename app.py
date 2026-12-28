@@ -77,7 +77,7 @@ def create_app():
                 return False
             q = requests.get(supabase_url + "/rest/v1/app_admins", timeout=10,
                 params={"select": "user_id", "user_id": "eq." + user_id, "limit": "1"},
-                headers={"apikey": supabase_key, "Authorization": "Bearer " + supabase_key})
+                headers={"apikey": supabase_key, "Authorization": "Bearer " + token})
             return q.status_code == 200 and bool(q.json())
         except requests.RequestException:
             app.logger.exception("Validasi token Supabase gagal")
