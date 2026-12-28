@@ -336,7 +336,7 @@ def create_app():
             "redirect_uri": url_for("youtube_oauth_callback", _external=True),
             "response_type": "code",
             "access_type": "offline",
-            "prompt": "consent",
+            "prompt": "consent" if not os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip() else "select_account",
             "include_granted_scopes": "false",
             "scope": "https://www.googleapis.com/auth/youtube",
             "state": state
@@ -362,9 +362,18 @@ def create_app():
         })
         payload = response.json() if response.content else {}
         token = payload.get("refresh_token")
-        if response.status_code != 200 or not token:
+        if response.status_code != 200:
             app.logger.error("YouTube OAuth token exchange failed: %s", response.text[:500])
-            return "Gagal mengambil refresh token YouTube. Pastikan redirect URI dan OAuth Client YouTube benar, lalu ulangi Hubungkan YouTube.", 400
+            return "Otorisasi YouTube gagal. Pastikan redirect URI dan OAuth Client YouTube benar, lalu ulangi Hubungkan YouTube.", 400
+        if not token:
+            # Google often omits refresh_token on repeat authorization. Keep the
+            # existing Railway token; never ask the user to replace it.
+            if os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip():
+                return render_template("token.html", token=None,
+                                       env_name="YOUTUBE_REFRESH_TOKEN", provider="YouTube",
+                                       already_configured=True)
+            app.logger.error("YouTube OAuth returned no refresh token: %s", response.text[:500])
+            return "Google tidak mengirim refresh token. Cabut akses aplikasi dari akun Google lalu hubungkan ulang.", 400
         return render_template("token.html", token=token,
                                env_name="YOUTUBE_REFRESH_TOKEN", provider="YouTube")
 
