@@ -265,3 +265,33 @@ input[type=file]::file-selector-button{background:#2a3d50;color:#e9e2d2}
   #buat form.card{min-width:620px}
   #buat{overflow-x:auto}
 }
+
+
+/* Make the background-video picker as compact as the MP3 upload slots */
+#buat form.card>input[type=file]{
+  min-height:0;
+  padding:7px 8px;
+  border-radius:9px;
+  font-size:11px;
+  line-height:1.2;
+}
+#buat form.card>input[type=file]::file-selector-button{
+  margin-right:7px;
+  padding:5px 8px;
+  border-radius:7px;
+  font-size:10px;
+}
+#buat form.card>h2:nth-of-type(2),
+#buat form.card>h2:nth-of-type(3){
+  font-size:14px;
+}
+#buat form.card>select{
+  min-height:36px;
+  padding:7px 10px;
+  font-size:12px;
+}
+#buat form.card>button.primary{
+  min-height:36px;
+  padding:7px 12px;
+  font-size:12px;
+}
