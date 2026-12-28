@@ -55,7 +55,10 @@ def create_app():
     @app.after_request
     def add_cors_headers(response):
         origin = request.headers.get("Origin", "").rstrip("/")
-        preview_origin = bool(re.fullmatch(r"https://[a-z0-9-]+\\.kbzen\\.pages\\.dev", origin))
+        preview_host = origin.removeprefix("https://")
+        preview_label = preview_host.removesuffix(".kbzen.pages.dev")
+        preview_origin = (origin.startswith("https://") and preview_host.endswith(".kbzen.pages.dev")
+                          and bool(preview_label) and "." not in preview_label)
         if origin == allowed_origin or preview_origin:
             response.headers["Access-Control-Allow-Origin"] = origin
             response.headers["Vary"] = "Origin"
