@@ -207,8 +207,8 @@ def create_app():
         if not jobs:
             return jsonify(jobs=[])
         keys = ("id", "title", "hours", "status", "progress", "step", "error", "output", "created")
-        items = sorted(list(jobs.jobs.values()), key=lambda j: j["created"], reverse=True)
-        return jsonify(jobs=[{k: j[k] for k in keys} for j in items[:30]])
+        items = sorted(list(jobs.jobs.values()), key=lambda j: j.get("created", 0), reverse=True)
+        return jsonify(jobs=[{k: j.get(k) for k in keys} for j in items[:30]])
 
     @app.get("/api/videos")
     @login_required
