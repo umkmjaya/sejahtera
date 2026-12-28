@@ -55,7 +55,8 @@ def create_app():
     @app.after_request
     def add_cors_headers(response):
         origin = request.headers.get("Origin", "").rstrip("/")
-        if origin == allowed_origin:
+        preview_origin = bool(re.fullmatch(r"https://[a-z0-9-]+\\.kbzen\\.pages\\.dev", origin))
+        if origin == allowed_origin or preview_origin:
             response.headers["Access-Control-Allow-Origin"] = origin
             response.headers["Vary"] = "Origin"
             response.headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type, apikey"
